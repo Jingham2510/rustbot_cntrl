@@ -37,7 +37,7 @@ class HeightMap:
                         cmap="terrain", rstride=4, cstride=4)  # subsample for speed
         ax.set_xticks([])
         ax.set_yticks([])
-        fig.savefig(f"{title}.png", dpi=200)  # save BEFORE show; no show() in batch runs
+        fig.savefig(f"{title}.png", dpi=200) 
         plt.close(fig)
 
 
@@ -60,18 +60,21 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 
-def process(no, base="../../../Data/test_dumps/padding_test"):
+def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-100-inter-5"):
 
     #Account for no float on text
     if no == 0.0:
         no = "0"
 
-    hmap = heightmap_from_file(f"{base}/hmap_{no}.txt")
-    hmap.save(f"{base}/hmap_{no}")
+    try:    
+        hmap = heightmap_from_file(f"{base}/test_{no}_hmap.txt")
+        hmap.save(f"{base}/hmap_{no}")
+    except:
+        print(f"{no} doesnt exist!")
 
 
 if __name__ == "__main__":
 
     with Pool() as pool:
-        pool.map(process, range(0, 151), chunksize=8)
+        pool.map(process, range(0, 171), chunksize=8)
 

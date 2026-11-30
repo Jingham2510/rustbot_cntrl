@@ -18,3 +18,4 @@ rustgeomapping = "0.2.1"
 ssh2 = "0.9.5"
 tokio = {version = "1.52.3", features = ["sync"]}
 tch = "0.24.0"
+scirs2 = {version = "0.6.5", features =["signal"]}
