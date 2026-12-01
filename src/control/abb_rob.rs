@@ -14,10 +14,15 @@ use crate::control::trajectory_planner::{calc_lateral_timing, calc_xyz_timing};
 use crate::networking::tcp_sock;
 use crate::CamSysCntrl;
 use anyhow::bail;
+use scirs2_signal::filter::FilterTypeParam;
+use scirs2_signal::streaming::StreamingIIR;
+use scirs2_signal::streaming::filters::BiquadCoeffs;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::{prelude::*, stdin};
 use std::time::{Duration, SystemTime};
+
+use scirs2_signal::{FilterType, StreamingIIRFilter, butter};
 
 
 use tokio::sync::watch;
@@ -49,6 +54,10 @@ pub struct AbbRob<'a> {
     force_target: f64,
     ///The current force error (current force - target force)
     force_err: f64,
+
+    ///The filtered force input (from the force target axis)
+    filt_force : f64,
+
     ///Programme setup config
     config: &'a mut Config,
 }
@@ -97,7 +106,7 @@ impl TestData {
             .unwrap();
 
         data_file.write_all(
-            "line_no,timestamp,pos_x,pos_y,pos_z,ori_w,ori_x,ori_y,ori_z,fx,fy,fz,tx,ty,tz,ferr\n"
+            "line_no,timestamp,pos_x,pos_y,pos_z,ori_w,ori_x,ori_y,ori_z,fx,fy,fz,tx,ty,tz,ferr,filt_force\n"
             .as_bytes()).expect("Failed to write csv headers");
 
 
@@ -229,6 +238,7 @@ impl AbbRob<'_> {
                 force_axis: 3,
                 force_target: 0.0,
                 force_err: 0.0,
+                filt_force : f64::NAN,
                 config,
             };
 
@@ -541,7 +551,7 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                let _ = self.egm_update_state(msg, false);
                 self.store_state(&test_data.data_filename, cnt);
 
                 if self.limit_check() {
@@ -586,7 +596,9 @@ impl AbbRob<'_> {
         //Get the user to input a force function
         let ffunc = ForceFunctionGenerator::user_interface().unwrap();
 
+        //Max speed clamp for the force controller
         const MAX_SPEED: f64 = 10.0;
+
 
         if !self.force_mode_flag {
             println!("Force mode not set! Returning!");
@@ -636,17 +648,35 @@ impl AbbRob<'_> {
         let mut force_controller = PIDController::create_PID(0.001, 0.0005, 0.001);    
         
 
+        
+
         //Original
-        let phase3_gains = [0.02, 0.003, 0.001];
+
+        //NOTE: These values are good for unfiltered
+        let unfilt_phase3_gains = [0.02, 0.003, 0.001];
+
+
 
         //Softer gains for lower force threshold   
         let mut max_targ = 0.0;
-        let softer_gains = [0.01, 0.003, 0.0005];
+        let softer_gains = [0.01, 0.003, 0.0001];
         
 
         //Setup the config information
         self.config.set_phase2_cntrl(force_controller.to_string());
-        self.config.set_phase3_cntrl(format!("PID - P:{},I:{},D:{}",phase3_gains[0], phase3_gains[1], phase3_gains[2]));
+        self.config.set_phase3_cntrl(format!("PID - P:{},I:{},D:{}",unfilt_phase3_gains[0], unfilt_phase3_gains[1], unfilt_phase3_gains[2]));
+
+
+        //Setup the force filter
+        //Noramlised from 0-1 (1 is the nyqusit frequency roughly 250Hz)
+        const FILTER_CUTOFF : f64 = 5.0/250.0;
+        let (b, a) = butter(2, FILTER_CUTOFF, "lowpass").expect("Failed to create filter");
+        let (b, a) : ([f64;3], [f64;3]) = (b.try_into().expect("Failed to convert b to array"), a.try_into().expect("Failed to convert a to array"));
+        let biquad = BiquadCoeffs::from_ba(b, a).expect("Failed to create biquad coeffs");
+        let mut filt = StreamingIIR::new(vec![biquad]).expect("Failed to create IIR");
+
+        //D = 0.001 too low - integral increased for steady state err reduction
+        let filt_phase3_gains = [0.001, 0.001, 0.0001]; 
 
         //Log the config
         self.log_config(&test_data.config_filename);
@@ -737,7 +767,10 @@ impl AbbRob<'_> {
                 let time = recv_msg.get_time().unwrap();
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(recv_msg);
+                let _ = self.egm_update_state(recv_msg, false);
+
+                self.filt_force = filt.process_sample(self.force[self.force_axis]);
+
                 self.store_state(&test_data.data_filename, cnt);
 
                 // println!("Z force diff:{}", self.force_target - self.force.2);
@@ -782,7 +815,7 @@ impl AbbRob<'_> {
             
         if self.force_axis != 2{
             println!("Horizontal gain set!");
-            force_controller.update_gains(phase3_gains[0], phase3_gains[1], phase3_gains[2]);
+            force_controller.update_gains(unfilt_phase3_gains[0], unfilt_phase3_gains[1], unfilt_phase3_gains[2]);
         }
 
 
@@ -811,7 +844,8 @@ impl AbbRob<'_> {
                 let time = recv_msg.get_time().unwrap();
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(recv_msg);
+                let _ = self.egm_update_state(recv_msg, false);
+                self.filt_force = filt.process_sample(self.force[self.force_axis]);
                 self.store_state(&test_data.data_filename, cnt);
 
                  //Update the mapping tool
@@ -903,7 +937,8 @@ impl AbbRob<'_> {
         //Phase 3 - Complete trajectory whilst (PID)
 
         //Update controller gains
-        force_controller.update_gains(phase3_gains[0], phase3_gains[1], phase3_gains[2]);
+        force_controller.update_gains(unfilt_phase3_gains[0], unfilt_phase3_gains[1], unfilt_phase3_gains[2]);
+        //force_controller.update_gains(filt_phase3_gains[0], filt_phase3_gains[1], filt_phase3_gains[2]);
 
         //Start the trajectory
 
@@ -944,10 +979,9 @@ impl AbbRob<'_> {
 
                     //Stiffness aware force control 
                     if self.force_axis == 2{
-
                         if self.force_target > max_targ{
                             max_targ = self.force_target;   
-                            force_controller.update_gains(phase3_gains[0], phase3_gains[1], phase3_gains[2]);                     
+                            force_controller.update_gains(unfilt_phase3_gains[0], unfilt_phase3_gains[1], unfilt_phase3_gains[2]);                     
                         }else if self.force_target < max_targ{ //If the target is lower than the maximum seen target
                             force_controller.update_gains(softer_gains[0], softer_gains[1], softer_gains[2]);
                         }
@@ -963,7 +997,9 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                //let _ = self.egm_update_state(msg, true); FILTERED FORCE ERR
+                let _ = self.egm_update_state(msg, false); 
+                self.filt_force = filt.process_sample(self.force[self.force_axis]);
                 self.store_state(&test_data.data_filename, cnt);
 
 
@@ -1091,6 +1127,16 @@ impl AbbRob<'_> {
 
         //Setup the force controller
         let mut force_controller = AdmittanceAndIntegralController::create(5.0, 75.0, 0.0, 0.0005, test_data.traj[0][2]);
+
+
+        //Setup the force filter
+        //Noramlised from 0-1 (1 is the nyqusit frequency roughly 250Hz)        
+        const FILTER_CUTOFF : f64 = 1.0/250.0;
+        let (b, a) = butter(2, FILTER_CUTOFF, "lowpass").expect("Failed to create filter");
+        let (b, a) : ([f64;3], [f64;3]) = (b.try_into().expect("Failed to convert b to array"), a.try_into().expect("Failed to convert a to array"));
+        let biquad = BiquadCoeffs::from_ba(b, a).expect("Failed to create biquad coeffs");
+        let mut filt = StreamingIIR::new(vec![biquad]).expect("Failed to create IIR");
+
         
 
         //Log the config
@@ -1177,6 +1223,8 @@ impl AbbRob<'_> {
 
         let global_start = SystemTime::now();
 
+        let mut filter_on = false;
+
        
 
         for (i, instruction) in speed_instructions.iter().enumerate() {
@@ -1198,7 +1246,6 @@ impl AbbRob<'_> {
                     curr_force_val += 1;
                     self.force_target = force_vals[curr_force_val];
                 }
-
            
 
                 //Get the egm message
@@ -1207,7 +1254,8 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                let _ = self.egm_update_state(msg, filter_on);
+                self.filt_force = filt.process_sample(self.force[self.force_axis]);
                 self.store_state(&test_data.data_filename, cnt);
 
 
@@ -1221,8 +1269,7 @@ impl AbbRob<'_> {
                     self.go_home_pos();
                     self.write_marker(&test_data.data_filename, "TEST OUT OF  SAFETY BOUNDS");
                     return;
-                }
-             
+                }             
 
                 //Apply the controller
                 let force_speed : f64 ={                  
@@ -1235,7 +1282,6 @@ impl AbbRob<'_> {
                 if force_speed.is_nan(){
                     panic!("Invalid speed!")
                 }
-
 
                 //Load the lateral instructions - then set the force_controlled axis to the desired speed
                 desired_speed = [instruction.1.0, instruction.1.1, 0.0];
@@ -1260,7 +1306,11 @@ impl AbbRob<'_> {
                 seqno += 1;
                 cnt += 1;
 
-                //println!("SPEED: {:?}", desired_speed);
+                //Turn on the filter after a few measurements have been taken
+                if !filter_on && cnt > 10{
+                    filter_on = true;
+                }
+
 
             }
         }
@@ -1433,7 +1483,7 @@ impl AbbRob<'_> {
         let line: String =
             //Format the line to write
             format!(
-                "{},{:?},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                "{},{:?},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 i,
                 SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)
@@ -1453,7 +1503,8 @@ impl AbbRob<'_> {
                 self.force[3],
                 self.force[4],
                 self.force[5],
-                self.force_err
+                self.force_err,
+                self.filt_force
             );
 
         //Write to the file - indicating if writing failed (but don't worry about it!)
@@ -1536,13 +1587,20 @@ impl AbbRob<'_> {
     }
 
     ///Calculate the error between the measured force and the target force
-    fn calc_force_err(&mut self) -> Result<f64, anyhow::Error> {
+    fn calc_force_err(&mut self, filt : bool) -> Result<f64, anyhow::Error> {
         //Check that force mode is enabled (otherwise there's no point in calcing the error
         if self.force_mode_flag {
             //Extract the correct axis information
             //Return the error (not absed because we want to know if we are over or under)
 
-            self.force_err = self.force[self.force_axis] - self.force_target;
+
+            if filt{
+                self.force_err = self.filt_force  -self.force_target;
+
+            }else{
+                self.force_err = self.force[self.force_axis] - self.force_target;
+            }
+
 
             Ok(self.force_err)
         } else {
@@ -1591,7 +1649,7 @@ impl AbbRob<'_> {
     }
 
     ///Update the state of the robot using the EGM response from the robot
-    fn egm_update_state(&mut self, msg: EgmRobot) -> Result<(), anyhow::Error> {
+    fn egm_update_state(&mut self, msg: EgmRobot, filt_ferr : bool) -> Result<(), anyhow::Error> {
         //Update position
         if let Some(pos) = msg.get_pos_xyz() {
             self.pos = pos.into();
@@ -1615,7 +1673,7 @@ impl AbbRob<'_> {
 
         //if force mode update force error
         if self.force_mode_flag {
-            self.calc_force_err()?;
+            self.calc_force_err(filt_ferr)?;
         }
 
         Ok(())
@@ -1763,7 +1821,7 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                let _ = self.egm_update_state(msg, false);
                 self.store_state(&test_data.data_filename, cnt);
 
                 if self.limit_check() {
@@ -1821,7 +1879,7 @@ impl AbbRob<'_> {
                     let time = msg.get_time().expect("Failed to get egm time");
 
                     //Log the robot information gathered by the EGM using
-                    let _ = self.egm_update_state(msg);
+                    let _ = self.egm_update_state(msg, false);
                     self.store_state(&test_data.data_filename, cnt);
 
                     if self.limit_check() {
@@ -1869,7 +1927,7 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                let _ = self.egm_update_state(msg, false);
                 self.store_state(&test_data.data_filename, cnt);
 
                 if self.limit_check() {
@@ -1990,7 +2048,7 @@ impl AbbRob<'_> {
                 let time = msg.get_time().expect("Failed to get egm time");
 
                 //Log the robot information gathered by the EGM using
-                let _ = self.egm_update_state(msg);
+                let _ = self.egm_update_state(msg, false);
                 self.store_state(&test_data.data_filename, cnt);
 
                 //Update the mapping tool

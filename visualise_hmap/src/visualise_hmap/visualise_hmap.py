@@ -60,14 +60,14 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 
-def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-100-inter-5"):
+def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-25-inter-5-full-run"):
 
     #Account for no float on text
     if no == 0.0:
         no = "0"
 
     try:    
-        hmap = heightmap_from_file(f"{base}/test_{no}_hmap.txt")
+        hmap = heightmap_from_file(f"{base}/test_{no}.txt_hmap.txt")
         hmap.save(f"{base}/hmap_{no}")
     except:
         print(f"{no} doesnt exist!")
@@ -76,5 +76,5 @@ def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-100-inter
 if __name__ == "__main__":
 
     with Pool() as pool:
-        pool.map(process, range(0, 171), chunksize=8)
+        pool.map(process, range(0, 4846), chunksize=8)
 
