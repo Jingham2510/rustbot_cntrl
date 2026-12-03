@@ -481,7 +481,22 @@ impl AbbRob<'_> {
         }
     }
 
+    ///Set the tcp position and orientation in the global coordinate system
+    fn set_pose(&mut self, xyz : [f64;3], wxyz : [f64;4]){
+
+        if let Ok(_resp) = self
+                .socket
+                .req(&format!("STPS:[{},{},{},{},{},{},{}]", xyz[0], xyz[1], xyz[2], wxyz[0], wxyz[1], wxyz[2], wxyz[3]))
+        {
+            println!("Response!");
+            //self.update_rob_info();
+        } else {
+            println!("Warning - no response - robot may not move");
+        }
+    }
+
     ///A trajectory run that stores no information other than the desired trajectory
+    ///Assumes no rotation
     fn dumb_trajectory(&mut self) {
         //Create the test data and the filepaths
         let traj = TestData::pick_trajectory(false).unwrap();  
