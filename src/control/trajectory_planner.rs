@@ -348,8 +348,8 @@ fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
 
 ///Calculates the required xy speeds to achieve a desired trajectory based on a desired speed
 ///Return format (time of speed (s), (X speed (mm/s), Y speed (mm/s))
-pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64, (f64, f64))> {
-    let mut timing_instructions: Vec<(f64, (f64, f64))> = vec![];
+pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64, [f64;2])> {
+    let mut timing_instructions: Vec<(f64, [f64;2])> = vec![];
 
     let mut last_pnt = traj[0];
 
@@ -392,7 +392,7 @@ pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64
         }
 
         //Create the timing instruction
-        timing_instructions.push((lat_distance / des_lat_speed, (req_x_speed, req_y_speed)));
+        timing_instructions.push((lat_distance / des_lat_speed, [req_x_speed, req_y_speed]));
 
         last_pnt = *pnt;
     }
@@ -401,8 +401,8 @@ pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64
 }
 
 ///Calculate the orthogonal speeds of the axis to achieve a desired trajectory
-pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, (f64, f64, f64))>{
- let mut timing_instructions: Vec<(f64, (f64, f64, f64))> = vec![];
+pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, [f64;3])>{
+ let mut timing_instructions: Vec<(f64, [f64;3])> = vec![];
 
     let mut last_pnt = traj[0];
 
@@ -419,7 +419,7 @@ pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, (
 
         let time = total_distance / desired_speed;
 
-        let speeds = (del_x/time, del_y/time, del_z/time);
+        let speeds = [del_x/time, del_y/time, del_z/time];
 
 
         //Add the instruction
@@ -430,4 +430,12 @@ pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, (
     }
     timing_instructions
 
+}
+
+
+pub fn calc_wxyz_timing(rot: &mut [[f64;4]], desired_rot_speed : f64) -> Vec<(f64, [f64;3])>{
+
+    //Convert to euler angles then do the speed there (egm reqiures euler angle speeds)
+
+    todo!()
 }
