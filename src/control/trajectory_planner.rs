@@ -20,9 +20,10 @@ const IMPL_TRAJS: [&str; 7] = [
 const DEFAULT_Z : f64 = 65.0;
 
 ///Generates a trajectory bsaed on string input from user
-pub fn traj_gen(traj: &str) -> Result<Vec<[f64;3]>, anyhow::Error> {
+pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyhow::Error> {
     //Define the trajcetory - it will be of unknown size so have to store on the heap
     let mut trajectory: Vec<[f64;3]> = Vec::new();
+    let mut rotation : Vec<[f64;4]> = Vec::new();
 
     match traj.to_lowercase().as_str() {
         //Line trajectory
@@ -220,8 +221,9 @@ pub fn traj_gen(traj: &str) -> Result<Vec<[f64;3]>, anyhow::Error> {
 
         //Draw a trajectory from a custom file
         "custom" => {
-            if let Some(traj) = cust_traj_handler() {
+            if let Some((traj, rot)) = cust_traj_handler() {
                 trajectory = traj;
+                rotation = rot.unwrap();
             } else {
                 bail!("Trajectory not selected!")
             }
@@ -237,11 +239,17 @@ pub fn traj_gen(traj: &str) -> Result<Vec<[f64;3]>, anyhow::Error> {
             anyhow::bail!("Invalid Trajectory");
         }
     }
-    Ok(trajectory)
+
+    if rotation.is_empty(){
+        Ok((trajectory, None))
+    }else{
+        Ok((trajectory, Some(rotation)))
+    }
+
 }
 
 ///Reads a custom trajectory file and creates the xyz vector
-fn cust_traj_handler() -> Option<Vec<[f64;3]>> {
+fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
     //Stored within the local directory for the project! (updated manually with custom trajectories)
     const CUST_TRAJ_LOC: &str = "./cust_trajs/";
 
@@ -283,11 +291,13 @@ fn cust_traj_handler() -> Option<Vec<[f64;3]>> {
     if let Ok(file) = File::open(format!("{}{}.traj", CUST_TRAJ_LOC, user_inp.trim())) {
         //Create an empty vector
         let mut traj: Vec<[f64;3]> = vec![];
+        let mut rot : Vec<[f64;4]> = vec![];
 
         //Extract each line containing the trajectory info
         let mut traj_str = String::new();
 
         for line in io::BufReader::new(file).lines() {
+
             traj_str = line.unwrap();        
 
             //Parse each trajectory coordinate via comma
@@ -296,6 +306,7 @@ fn cust_traj_handler() -> Option<Vec<[f64;3]>> {
             let split_traj : Vec<String> = split_traj.iter().map(|str| {
                 str.replace(&['(', ')'][..], "")
             }).collect();
+
             
     
             //Vectoried parsing into floats
@@ -303,12 +314,29 @@ fn cust_traj_handler() -> Option<Vec<[f64;3]>> {
             let y : f64 = split_traj[1].parse().unwrap();
             let z : f64 = split_traj[2].parse().unwrap();
 
-            //Plac  
+            //Place new point in trajectory  
             traj.push([x, y, z]);
+
+
+            //If the trajectory contains a rotational component
+            if split_traj.len() == 7{
+                let w : f64 = split_traj[3].parse().unwrap();
+                let x : f64 = split_traj[4].parse().unwrap();
+                let y : f64 = split_traj[5].parse().unwrap();
+                let z : f64 = split_traj[6].parse().unwrap();
+
+                rot.push([w, x, y, z])
+
+            }
         
         }
 
-        Option::from(traj)
+        if rot.is_empty(){
+            Option::from((traj, None))
+        }else{
+            Option::from((traj, Some(rot)))
+        }
+
 
     } else {
         println!("Custom trajectory not found!");

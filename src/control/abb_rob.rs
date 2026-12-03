@@ -65,7 +65,7 @@ pub struct AbbRob<'a> {
 ///Contains all the relevant test data for when a test starts
 struct TestData {
     ///The trajectory of the test
-    traj: Vec<[f64;3]>,
+    traj: (Vec<[f64;3]>, Option<Vec<[f64;4]>>),
     ///The name of the test
     test_name: String,
     ///The filepath to store all test information
@@ -115,8 +115,8 @@ impl TestData {
     }
 
     ///Lets the user pick a desired trajectory from a set of predetermined trajectories (or an earlier custom made one)
-    fn pick_trajectory(_forcemode: bool) -> Result<Vec<[f64;3]>, anyhow::Error> {
-        let mut traj;
+    fn pick_trajectory(_forcemode: bool) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyhow::Error> {
+        let mut pose;
         //Loop until command given
         loop {
             println!("Specify the trajectory you wish to run");
@@ -131,10 +131,10 @@ impl TestData {
             let user_inp = user_inp.to_lowercase();
             let user_inp = user_inp.trim();
 
-            traj = trajectory_planner::traj_gen(user_inp);
+            pose = trajectory_planner::traj_gen(user_inp);
 
-            if traj.is_ok() {
-                return traj;
+            if pose.is_ok() {
+                return pose;
             } else {
                 println!("Invalid trajectory!");
                 continue;
@@ -179,12 +179,21 @@ impl TestData {
             .open(traj_fp)
             .unwrap();
 
-    
-        for pnt in self.traj.iter() {
-            let line = format!("{:?}", pnt);
-            writeln!(file, "{}", line).expect("FAILED TO WRITE TRAJ - CLOSING");
+
+        let (xyz, wxyz) = &self.traj;
+
+        if let Some(wxyz) = wxyz{
+            for (i, pos) in xyz.iter().enumerate(){
+                let line = format!("{:?},{:?}", pos, wxyz[i]);
+                writeln!(file, "{}", line).expect("FAILED TO WRITE TRAJ - CLOSING");
+            }            
+        }else{
+            for pos in xyz.iter(){
+                let line = format!("{:?},NAN", pos);
+                writeln!(file, "{}", line).expect("FAILED TO WRITE TRAJ - CLOSING");
+            }  
         }
-        
+
     }
 
 }
