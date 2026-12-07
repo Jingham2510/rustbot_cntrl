@@ -241,7 +241,7 @@ impl ForceFunctionGenerator {
 
             sig_vals.push(force_val);
 
-            sig_time.push(100.0 / ((no_of_steps as f64 * 2.0)));
+            sig_time.push(100.0 / (no_of_steps as f64 * 2.0));
         }
 
         for i in 0..no_of_steps {
@@ -249,7 +249,7 @@ impl ForceFunctionGenerator {
 
             sig_vals.push(force_val);
 
-            sig_time.push(100.0 / ((no_of_steps as f64 * 2.0)));
+            sig_time.push(100.0 / (no_of_steps as f64 * 2.0));
         }
 
 

@@ -835,7 +835,7 @@ impl AbbRob<'_> {
                         seqno,
                         time,
                         [0.0, 0.0, 0.0],
-                        self.ori.into(),
+                        self.ori,
                         desired_speed,
                     ))
                     .unwrap();
@@ -920,7 +920,7 @@ impl AbbRob<'_> {
                         seqno,
                         time,
                         [0.0, 0.0, 0.0],
-                        self.ori.into(),
+                        self.ori,
                         desired_speed,
                     ))
                     .unwrap();
@@ -1698,14 +1698,14 @@ impl AbbRob<'_> {
     fn egm_update_state(&mut self, msg: EgmRobot, filt_ferr : bool) -> Result<(), anyhow::Error> {
         //Update position
         if let Some(pos) = msg.get_pos_xyz() {
-            self.pos = pos.into();
+            self.pos = pos;
         } else {
             bail!("Failed to update state - pos");
         };
 
         //Update orientation
         if let Some(ori) = msg.get_quart_ori() {
-            self.ori = ori.into();
+            self.ori = ori;
         } else {
             bail!("Failed to update state - ori");
         };
@@ -1861,7 +1861,7 @@ impl AbbRob<'_> {
 
 
                 //Send the speed instruction to the robot via EGM
-                let desired_speed: [f64; 3];
+                
 
                 //Get the egm message
                 let msg = egm_client.recv_egm().expect("Failed to get egm message");
@@ -1887,13 +1887,13 @@ impl AbbRob<'_> {
                     .clamp(-MAX_SPEED, MAX_SPEED);
 
                 //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                desired_speed = [0.0, 0.0, force_speed];
+                let desired_speed: [f64; 3] = [0.0, 0.0, force_speed];
 
                 let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
                     seqno,
                     time,
                     [0.0, 0.0, 0.0],
-                    self.ori.into(),
+                    self.ori,
                     desired_speed,
                 );
                 egm_client
@@ -1919,7 +1919,7 @@ impl AbbRob<'_> {
                     println!("Force: {} - Target: {} - Error: {}", self.force[2], self.force_target, self.force_err);
 
                     //Send the speed instruction to the robot via EGM
-                    let desired_speed: [f64; 3];
+                    
 
                     //Get the egm message
                     let msg = egm_client.recv_egm().expect("Failed to get egm message");
@@ -1945,13 +1945,13 @@ impl AbbRob<'_> {
                         .clamp(-MAX_SPEED, MAX_SPEED);
 
                     //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                    desired_speed = [0.0, 0.0, force_speed];
+                    let desired_speed: [f64; 3] = [0.0, 0.0, force_speed];
 
                     let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
                         seqno,
                         time,
                         [0.0, 0.0, 0.0],
-                        self.ori.into(),
+                        self.ori,
                         desired_speed,
                     );
                     egm_client
@@ -1967,7 +1967,7 @@ impl AbbRob<'_> {
             self.force_target = *target_forces.last().unwrap();
             while self.force[2] < self.force_target{
                 //Send the speed instruction to the robot via EGM
-                let desired_speed: [f64; 3];
+                
 
                 //Get the egm message
                 let msg = egm_client.recv_egm().expect("Failed to get egm message");
@@ -1993,13 +1993,13 @@ impl AbbRob<'_> {
                     .clamp(-MAX_SPEED, MAX_SPEED);
 
                 //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                desired_speed = [0.0, 0.0, force_speed];
+                let desired_speed: [f64; 3] = [0.0, 0.0, force_speed];
 
                 let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
                     seqno,
                     time,
                     [0.0, 0.0, 0.0],
-                    self.ori.into(),
+                    self.ori,
                     desired_speed,
                 );
                 egm_client
@@ -2126,7 +2126,7 @@ impl AbbRob<'_> {
                     seqno,
                     time,
                     [0.0, 0.0, 0.0],
-                    self.ori.into(),
+                    self.ori,
                     desired_speed,
                 );
                 egm_client

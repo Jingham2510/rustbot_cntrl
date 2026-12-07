@@ -44,7 +44,7 @@ impl CamSysCntrl{
         println!("Connecting to camera sub-system...");
 
         //Connect the tcp stream to the device
-        if let Ok(tcp) = TcpStream::connect(&format!("{}:{}", DEFAULT_IP, DEFAULT_CNTRL_PORT)){
+        if let Ok(tcp) = TcpStream::connect(format!("{}:{}", DEFAULT_IP, DEFAULT_CNTRL_PORT)){
 
             //Create the ssh session
             if let Ok(mut ssh_sess) = Session::new(){

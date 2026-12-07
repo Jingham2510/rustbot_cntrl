@@ -200,9 +200,9 @@ impl PIDWithNNTuner{
         //Create the neural network 4 -> 128 -> 128 -> 3 (all relu)
         let net_tuner : nn::Sequential = nn::seq()
             .add(nn::linear(&vs.root() / "layer1", IN, HIDDEN_NODES, Default::default())).add_fn(|xs| xs.relu())
-            .add(nn::linear(&vs.root(), HIDDEN_NODES, HIDDEN_NODES/2 , Default::default())).add_fn(|xs| xs.relu())
-            .add(nn::linear(&vs.root(), HIDDEN_NODES/2, HIDDEN_NODES/4 , Default::default())).add_fn(|xs| xs.relu())
-            .add(nn::linear(&vs.root(), HIDDEN_NODES/4, OUT , Default::default())).add_fn(|xs| xs.relu());
+            .add(nn::linear(vs.root(), HIDDEN_NODES, HIDDEN_NODES/2 , Default::default())).add_fn(|xs| xs.relu())
+            .add(nn::linear(vs.root(), HIDDEN_NODES/2, HIDDEN_NODES/4 , Default::default())).add_fn(|xs| xs.relu())
+            .add(nn::linear(vs.root(), HIDDEN_NODES/4, OUT , Default::default())).add_fn(|xs| xs.relu());
                 
 
         //Create the optimiser and link it to the vs
@@ -244,7 +244,7 @@ impl PIDWithNNTuner{
 
         self.prev_err = err;
 
-        return Ok(u)
+        Ok(u)
 
 
     }
@@ -255,7 +255,7 @@ impl PIDWithNNTuner{
         
         self.prev_u = u;
 
-        return Ok(u)
+        Ok(u)
     }
 
     ///Get the controller object
@@ -344,7 +344,7 @@ impl AdmittanceAndIntegralController{
 
         //Calculate the time delta - if the first instance assume no time delta
         let now = Instant::now();
-        let time_delta = if self.prev_time == None{
+        let time_delta = if self.prev_time.is_none(){
             0.0
         }else{
             (now - self.prev_time.unwrap()).as_secs_f64()
@@ -447,7 +447,7 @@ impl AdaptiveAdmittanceController{
     pub fn calc_op(&mut self, force : f64, force_err : f64, position : f64, velocity : f64) -> f64{
 
 
-        if self.prev_pos == None && self.prev_force == None{
+        if self.prev_pos.is_none() && self.prev_force.is_none(){
             //Set them before the stiffness can be updated
             self.prev_pos = Option::from(position);
             self.prev_force = Option::from(force);
@@ -477,7 +477,7 @@ impl AdaptiveAdmittanceController{
 
         //Calculate the time delta - if the first instance assume no time delta
         let now = Instant::now();
-        let time_delta = if self.prev_time == None{
+        let time_delta = if self.prev_time.is_none(){
             0.0
         }else{
             (now - self.prev_time.unwrap()).as_secs_f64()
@@ -490,7 +490,7 @@ impl AdaptiveAdmittanceController{
 
         //Use this to update the target velocity
         //(dot x) = (previous speed) + (accel * delta_t)
-        return velocity + (acc * time_delta)
+        velocity + (acc * time_delta)
     }
 
 
@@ -510,7 +510,7 @@ impl AdaptiveAdmittanceController{
 
 
         //Update the stiffness prediction
-        self.stiffness = self.stiffness + self.stiffness_covar*pos_delta*predict_err;
+        self.stiffness += self.stiffness_covar*pos_delta*predict_err;
 
     }
 

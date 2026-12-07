@@ -216,9 +216,9 @@ pub fn calc_pose_timing(
 
 
     //Incase rotations or trajectories aren't defined - 
-    if rots.len() == 0{
+    if rots.is_empty(){
         return calc_xyz_timing(traj, desired_speed)
-    }else if traj.len() == 0{
+    }else if traj.is_empty(){
         return calc_wxyz_timing(rots, desired_rot_speed)
     }
 
