@@ -1,17 +1,18 @@
 //! A collection of standard units used in the control process
 //!Implementations/Calculations taken from: https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html
+use std::fmt;
 
-
-pub struct Position{
+#[derive(Clone, Copy)]
+pub struct Point{
     pub x: f64,
     pub y: f64,
     pub z: f64
 }
 
-impl From<[f64; 3]> for Position {
+impl From<[f64; 3]> for Point {
     ///Create a quaternion from an array
     fn from(value: [f64; 3]) -> Self {
-        Position {
+        Point {
             x: value[0],
             y: value[1],
             z: value[2],
@@ -20,6 +21,11 @@ impl From<[f64; 3]> for Position {
 }
 
 
+impl fmt::Debug for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({},{},{})", self.x, self.y, self.z)
+    }
+}
 
 ///The quaternion structure
 #[derive(Clone, Copy)]
@@ -39,6 +45,28 @@ impl Quaternion {
     pub fn print(&self) {
         println!("X: {}, Y: {}, Z: {}, W: {}", self.x, self.y, self.z, self.w);
     }
+
+    ///Calculate the conjugate
+    pub fn conjugate(self) -> Quaternion{
+        Quaternion { 
+            w:self.w,
+            x: -self.x,
+            y: -self.y,
+            z : -self.z
+        }
+    }
+    ///Multiply a quaternion by another
+    pub fn mul(self, rhs : Quaternion) -> Quaternion{
+        Quaternion {
+            w: self.w * rhs.w - self.x * rhs.x - self.y * rhs.y - self.z * rhs.z,
+            x: self.w * rhs.x + self.x * rhs.w + self.y * rhs.z - self.z * rhs.y,
+            y: self.w * rhs.y - self.x * rhs.z + self.y * rhs.w + self.z * rhs.x,
+            z: self.w * rhs.z + self.x * rhs.y - self.y * rhs.x + self.z * rhs.w,
+        }
+    }
+
+
+
 }
 
 impl From<[f64; 4]> for Quaternion {
@@ -53,8 +81,19 @@ impl From<[f64; 4]> for Quaternion {
     }
 }
 
+
+impl fmt::Debug for Quaternion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({},{},{},{})", self.w, self.x, self.y, self.z)
+    }
+}
+
+
+
+
 ///Euler angle
 ///x - roll, y - pitch, z - yaw,
+#[derive(Clone, Copy)]
 pub struct Euler {
     ///x
     roll: f64,
@@ -115,8 +154,17 @@ pub fn quart_rotate(q1: Quaternion, q2: Quaternion) -> Quaternion {
 
 
 
+
+///Rotation between q1 and q2 in the world frame
+fn rotation_between_world(q1: Quaternion, q2 :Quaternion) -> Quaternion{
+        q2.mul(q1.conjugate())
+}
+
+///Calculate the rotation difference between two quaternions - and produce the Euler angle output 
 pub fn quart_euler_diff(q1: Quaternion, q2: Quaternion) -> Euler{
 
+    let quat_diff = rotation_between_world(q1, q2);
 
-    todo!()
+    quart_to_euler(quat_diff)
+
 }

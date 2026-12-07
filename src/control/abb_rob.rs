@@ -6,13 +6,13 @@ use crate::control::force_control::controllers::{AdaptiveAdmittanceController, P
 use crate::control::force_control::controllers::PIDWithNNTuner;
 use crate::control::force_control::controllers::AdmittanceAndIntegralController;
 use crate::control::force_control::force_function_generator::ForceFunctionGenerator;
-use crate::control::misc_tools::units::Quaternion;
 use crate::control::misc_tools::misc::wait_for_enter;
 use crate::control::misc_tools::string_tools;
 use crate::control::trajectory_planner;
 use crate::control::trajectory_planner::{calc_lateral_timing, calc_xyz_timing};
 use crate::networking::tcp_sock;
 use crate::CamSysCntrl;
+use crate::units::{Point, Quaternion};
 use anyhow::bail;
 use scirs2_signal::filter::FilterTypeParam;
 use scirs2_signal::streaming::StreamingIIR;
@@ -66,7 +66,7 @@ pub struct AbbRob<'a> {
 ///Contains all the relevant test data for when a test starts
 struct TestData {
     ///The trajectory of the test
-    traj: (Vec<[f64;3]>, Option<Vec<[f64;4]>>),
+    traj: (Vec<Point>, Option<Vec<Quaternion>>),
     ///The name of the test
     test_name: String,
     ///The filepath to store all test information
@@ -116,7 +116,7 @@ impl TestData {
     }
 
     ///Lets the user pick a desired trajectory from a set of predetermined trajectories (or an earlier custom made one)
-    fn pick_trajectory(_forcemode: bool) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyhow::Error> {
+    fn pick_trajectory(_forcemode: bool) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), anyhow::Error> {
         let mut pose;
         //Loop until command given
         loop {
@@ -470,10 +470,10 @@ impl AbbRob<'_> {
 
     ///Set the TCP point within the global coordinate system
     ///xyz - desired position in cartesian coordinates
-    fn set_pos(&mut self, xyz: [f64;3]) {
+    fn set_pos(&mut self, pnt: Point) {
         if let Ok(_resp) = self
             .socket
-            .req(&format!("MVTO:[{},{},{}]", xyz[0], xyz[1], xyz[2]))
+            .req(&format!("MVTO:[{},{},{}]", pnt.x, pnt.y, pnt.z))
         {
             println!("Response!");
             //self.update_rob_info();
@@ -483,11 +483,11 @@ impl AbbRob<'_> {
     }
 
     ///Set the tcp position and orientation in the global coordinate system
-    fn set_pose(&mut self, xyz : [f64;3], wxyz : [f64;4]){
+    fn set_pose(&mut self, pnt : Point, rot : Quaternion){
 
         if let Ok(_resp) = self
                 .socket
-                .req(&format!("STPS:[{},{},{},{},{},{},{}]", xyz[0], xyz[1], xyz[2], wxyz[0], wxyz[1], wxyz[2], wxyz[3]))
+                .req(&format!("STPS:[{},{},{},{},{},{},{}]", pnt.x, pnt.y, pnt.z, rot.w, rot.x, rot.y, rot.z))
         {
             println!("Response!");
             //self.update_rob_info();
@@ -500,17 +500,25 @@ impl AbbRob<'_> {
     ///Assumes no rotation
     fn dumb_trajectory(&mut self) {
         //Create the test data and the filepaths
-        let traj = TestData::pick_trajectory(false).unwrap();  
+        let (points, rots) = TestData::pick_trajectory(false).unwrap();  
 
-        //Star tin the home position
+        //Start in the home position
         self.go_home_pos();
 
 
-        //For each trajectory point
-        for pnt in traj {
-            //Tell the robot to move to the trajectory points
-            self.set_pos(pnt);
+        if let Some(rots) = rots{
+            
+            for (i, pnt) in points.iter().enumerate(){
+                self.set_pose(*pnt, rots[i])
+            }
+        }else{
+            //For each trajectory point
+            for pnt in points {
+                //Tell the robot to move to it
+                self.set_pos(pnt);
+            }
         }
+
 
         //Go back home and announce completion
         self.go_home_pos();

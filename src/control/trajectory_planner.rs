@@ -4,7 +4,7 @@ use std::f64::consts::PI;
 use std::fs::File;
 use std::io::{BufRead, stdin};
 use std::{fs, io};
-use crate::units::{self, Position, Quaternion};
+use crate::units::{self, Point, Quaternion};
 
 ///The trajectories that have been implemented
 const IMPL_TRAJS: [&str; 7] = [
@@ -21,9 +21,9 @@ const IMPL_TRAJS: [&str; 7] = [
 const DEFAULT_Z : f64 = 65.0;
 
 ///Generates a trajectory bsaed on string input from user
-pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), anyhow::Error> {
+pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), anyhow::Error> {
     //Define the trajcetory - it will be of unknown size so have to store on the heap
-    let mut trajectory: Vec<Position> = Vec::new();
+    let mut trajectory: Vec<Point> = Vec::new();
     let mut rotation : Vec<Quaternion> = Vec::new();
 
     match traj.to_lowercase().as_str() {
@@ -74,7 +74,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
 
             //Add all the middle points
             for i in 1..num_of_points {
-                trajectory.push(Position::from([line_x, start_y + (i as f64 * dist_per_pnt), DEFAULT_Z]));
+                trajectory.push(Point::from([line_x, start_y + (i as f64 * dist_per_pnt), DEFAULT_Z]));
             }
 
             trajectory.push(end_pos.into());
@@ -91,7 +91,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
 
             //Create the circle trajectory
             for i in 1..(360 * loops) {
-                trajectory.push(Position::from([
+                trajectory.push(Point::from([
                     centre.0 + ((i as f64 * (PI / 180.0)).sin() * radius),
                     centre.1 + ((i as f64 * (PI / 180.0)).cos() * radius),
                     centre.2,
@@ -114,7 +114,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
 
             //Create the circle trajectory
             for i in 1..(360 * loops) {
-                trajectory.push(Position::from([
+                trajectory.push(Point::from([
                     centre.0 + ((i as f64 * (PI / 180.0)).sin() * curr_r),
                     centre.1 + ((i as f64 * (PI / 180.0)).cos() * curr_r),
                     centre.2,
@@ -158,7 +158,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
 
             for i in 0..no_of_lines {
                 for j in 0..=pnts_per_line {
-                    trajectory.push(Position::from([
+                    trajectory.push(Point::from([
                         start_x + (i as f64 * line_sep),
                         (start_y + (step * j as f64)),
                         start_z - (i as f64 * depth_sep),
@@ -166,7 +166,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
                 }
 
                 //Go home to not disturb the other lines
-                trajectory.push(Position::from([start_x + (i as f64 * line_sep), start_y, DEFAULT_Z + 50.0]))
+                trajectory.push(Point::from([start_x + (i as f64 * line_sep), start_y, DEFAULT_Z + 50.0]))
             }
         }
 
@@ -180,19 +180,19 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
             //NORMALLY 300
             for i in 1..300 {
                 if i % 2 == 0 {
-                    trajectory.push(Position::from([start_x + WIGGLE_MOVE, start_y, DEFAULT_Z]));
+                    trajectory.push(Point::from([start_x + WIGGLE_MOVE, start_y, DEFAULT_Z]));
                 }
                 if i % 3 == 0 {
-                    trajectory.push(Position::from([start_x, start_y, DEFAULT_Z]));
+                    trajectory.push(Point::from([start_x, start_y, DEFAULT_Z]));
                 }
                 if i % 4 == 0 {
-                    trajectory.push(Position::from([start_x - WIGGLE_MOVE, start_y, DEFAULT_Z]));
+                    trajectory.push(Point::from([start_x - WIGGLE_MOVE, start_y, DEFAULT_Z]));
                 }
                 if i % 5 == 0 {
-                    trajectory.push(Position::from([start_x, start_y + WIGGLE_MOVE, DEFAULT_Z]));
+                    trajectory.push(Point::from([start_x, start_y + WIGGLE_MOVE, DEFAULT_Z]));
                 }
                 if i % 6 == 0 {
-                    trajectory.push(Position::from([start_x, start_y - WIGGLE_MOVE, DEFAULT_Z]));
+                    trajectory.push(Point::from([start_x, start_y - WIGGLE_MOVE, DEFAULT_Z]));
                 }
             }
         }
@@ -214,7 +214,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
         //Trajectory that hovers above the entire terrain to map out the whole thing
         "map" =>{
 
-            trajectory = vec![Position::from([25.37, 1786.00, DEFAULT_Z]), Position::from([25.33, 2554.89, DEFAULT_Z]), Position::from([387.91, 2554.93, DEFAULT_Z]), Position::from([387.93, 1814.03, DEFAULT_Z]), Position::from([785.68, 1819.25, DEFAULT_Z]), Position::from([85.64, 2504.83, DEFAULT_Z])]
+            trajectory = vec![Point::from([25.37, 1786.00, DEFAULT_Z]), Point::from([25.33, 2554.89, DEFAULT_Z]), Point::from([387.91, 2554.93, DEFAULT_Z]), Point::from([387.93, 1814.03, DEFAULT_Z]), Point::from([785.68, 1819.25, DEFAULT_Z]), Point::from([85.64, 2504.83, DEFAULT_Z])]
 
 
         }
@@ -250,7 +250,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), 
 }
 
 ///Reads a custom trajectory file and creates the xyz vector
-fn cust_traj_handler() -> Option<(Vec<Position>, Option<Vec<Quaternion>>)> {
+fn cust_traj_handler() -> Option<(Vec<Point>, Option<Vec<Quaternion>>)> {
     //Stored within the local directory for the project! (updated manually with custom trajectories)
     const CUST_TRAJ_LOC: &str = "./cust_trajs/";
 
@@ -291,7 +291,7 @@ fn cust_traj_handler() -> Option<(Vec<Position>, Option<Vec<Quaternion>>)> {
     //Attempt to match to a trajectory in the directory
     if let Ok(file) = File::open(format!("{}{}.traj", CUST_TRAJ_LOC, user_inp.trim())) {
         //Create an empty vector
-        let mut traj: Vec<Position> = vec![];
+        let mut traj: Vec<Point> = vec![];
         let mut rot : Vec<Quaternion> = vec![];
 
         //Extract each line containing the trajectory info
@@ -316,7 +316,7 @@ fn cust_traj_handler() -> Option<(Vec<Position>, Option<Vec<Quaternion>>)> {
             let z : f64 = split_traj[2].parse().unwrap();
 
             //Place new point in trajectory  
-            traj.push(Position::from([x, y, z]));
+            traj.push(Point::from([x, y, z]));
 
 
             //If the trajectory contains a rotational component
@@ -349,7 +349,7 @@ fn cust_traj_handler() -> Option<(Vec<Position>, Option<Vec<Quaternion>>)> {
 
 ///Calculates the required xy speeds to achieve a desired trajectory based on a desired speed
 ///Return format (time of speed (s), (X speed (mm/s), Y speed (mm/s))
-pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64, [f64;2])> {
+pub fn calc_lateral_timing(traj: &mut [Point], des_lat_speed: f64) -> Vec<(f64, [f64;2])> {
     let mut timing_instructions: Vec<(f64, [f64;2])> = vec![];
 
     let mut last_pnt = traj[0];
@@ -361,7 +361,7 @@ pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64
             continue;
         }
 
-        let xy_distances: (f64, f64) = ((pnt[0] - last_pnt[0]), (pnt[1] - last_pnt[1]));
+        let xy_distances: (f64, f64) = ((pnt.x - last_pnt.x), (pnt.y - last_pnt.y));
 
         //Calculate distance between points
         let lat_distance = (xy_distances.0.powi(2) + xy_distances.1.powi(2)).sqrt();
@@ -385,10 +385,10 @@ pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64
         }
 
         //If the robot needs to move in a negative direction
-        if pnt[0] < last_pnt[0] {
+        if pnt.x < last_pnt.x {
             req_x_speed = -req_x_speed;
         }
-        if pnt[1] < last_pnt[1] {
+        if pnt.y < last_pnt.y {
             req_y_speed = -req_y_speed;
         }
 
@@ -402,7 +402,7 @@ pub fn calc_lateral_timing(traj: &mut [[f64;3]], des_lat_speed: f64) -> Vec<(f64
 }
 
 ///Calculate the orthogonal speeds of the axis to achieve a desired trajectory
-pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, [f64;3])>{
+pub fn calc_xyz_timing(traj: &mut [Point], desired_speed : f64) -> Vec<(f64, [f64;3])>{
  let mut timing_instructions: Vec<(f64, [f64;3])> = vec![];
 
     let mut last_pnt = traj[0];
@@ -414,7 +414,7 @@ pub fn calc_xyz_timing(traj: &mut [[f64;3]], desired_speed : f64) -> Vec<(f64, [
             continue;
         }
         //Get the total distance required to move
-        let (del_x, del_y, del_z) = (pnt[0] - last_pnt[0], pnt[1] - last_pnt[1], pnt[2] - last_pnt[2]);
+        let (del_x, del_y, del_z) = (pnt.x - last_pnt.x, pnt.y - last_pnt.y, pnt.z - last_pnt.z);
 
         let total_distance = (del_x.powi(2) + del_y.powi(2) + del_z.powi(2)).sqrt();
 
