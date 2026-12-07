@@ -9,10 +9,9 @@ use crate::control::force_control::force_function_generator::ForceFunctionGenera
 use crate::control::misc_tools::misc::wait_for_enter;
 use crate::control::misc_tools::string_tools;
 use crate::control::trajectory_planner;
-use crate::control::trajectory_planner::{calc_lateral_timing, calc_xyz_timing};
 use crate::networking::tcp_sock;
-use crate::CamSysCntrl;
-use crate::units::{Point, Quaternion};
+use crate::{CamSysCntrl, units};
+use crate::units::{Point, Quaternion, calc_pose_timing};
 use anyhow::bail;
 use scirs2_signal::filter::FilterTypeParam;
 use scirs2_signal::streaming::StreamingIIR;
@@ -536,21 +535,29 @@ impl AbbRob<'_> {
 
         //Calculate the speed instructions
         let desired_speed = 10.0;
-        let speed_instructions = calc_xyz_timing(&mut test_data.traj, desired_speed);
+        let desired_rot_speed = 10.0;
+        let (traj, rots) = test_data.traj;
+        
+        let speed_instructions = if let Some(rots) = rots{
+            units::calc_pose_timing(&traj, &rots, desired_speed, desired_rot_speed)
+
+        }else{  
+            units::calc_xyz_timing(&traj, desired_speed)
+        };
 
         //println!("Speed: {:?}", speed_instructions);
         
 
         //Move to starting position
          let start_pos = [
-            test_data.traj[0][0],
-            test_data.traj[0][1],
-            test_data.traj[0][2],
+            traj[0].x,
+            traj[0].y,
+            traj[0].z,
          ];
-        println!("START height: {}", test_data.traj[0][2]);
+        println!("START height: {}", traj[0].z);
         self.write_marker(&test_data.data_filename, "TEST STARTED");
         println!("Moving to startpos : {:?}", start_pos);
-        self.set_pos(start_pos);
+        self.set_pos(traj[0]);
 
         //Setup and connect EGM
         let egm_client = self.connect_egm_pose().expect("Failed to connect to EGM");
@@ -571,7 +578,7 @@ impl AbbRob<'_> {
         //Run the trajectory 
         for instruction in speed_instructions.iter() {
             //Get the time limit
-            let time_lim = instruction.0;
+            let time_lim = instruction.duration;
 
             //Start the timer
             let local_time = SystemTime::now();
@@ -595,17 +602,14 @@ impl AbbRob<'_> {
                     return;
                 }
 
-                //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                desired_speed = [instruction.1.0, instruction.1.1, instruction.1.2];
-
-
-                let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
+                //Send the desired linear speeds
+                let sensor: EgmSensor = EgmSensor::set_speed(
                     seqno,
                     time,
-                    [0.0, 0.0, 0.0],
-                    self.ori.into(),
-                    desired_speed,
+                    instruction.lin_speeds,
+                    instruction.rot_speeds
                 );
+
                 egm_client
                     .send_egm(sensor)
                     .expect("Failed to send sensor info");
@@ -662,13 +666,20 @@ impl AbbRob<'_> {
         let _ = ffunc.save_to_file(&ffunc_fp);
 
         //Calcualte the speed intructions
-        let desired_lat_speed = 0.1;
+        let desired_speed = 0.1;
+        let desired_rot_speed = 10.0;
+        let (traj, rots) = test_data.traj;
+        
+        let speed_instructions = if let Some(rots) = rots{
+            units::calc_pose_timing(&traj, &rots, desired_speed, desired_rot_speed)
 
-        let speed_instructions = calc_lateral_timing(&mut test_data.traj, desired_lat_speed);
-
+        }else{  
+            units::calc_xyz_timing(&traj, desired_speed)
+        };
         let mut total_time = 0.0;
+
         for instruction in speed_instructions.iter() {
-            total_time += instruction.0;
+            total_time += instruction.duration;
         }
 
         //Calculate the associated force instructions
@@ -718,21 +729,21 @@ impl AbbRob<'_> {
         self.go_home_pos();
 
         let start_pos = [
-            test_data.traj[0][0],
-            test_data.traj[0][1],
-            test_data.traj[0][2],
+            traj[0].x,
+            traj[0].y,
+            traj[0].z,
         ];
 
-        println!("START height: {}", test_data.traj[0][2]);
+        println!("START height: {}", traj[0].z);
 
         self.write_marker(&test_data.data_filename, "TEST STARTED");
 
         //Move to the starting point
-        self.set_pos(start_pos);
+        self.set_pos(traj[0]);
 
         //Embed self if doing horizontal loading - simplistic  approach
         if self.force_axis != 2 {
-            self.set_pos([start_pos[0], start_pos[1], start_pos[2] - 25.0])
+            self.set_pos(Point::from([start_pos[0], start_pos[1], start_pos[2] - 25.0]))
         }
 
         //Read the values once
@@ -995,7 +1006,7 @@ impl AbbRob<'_> {
 
         for instruction in speed_instructions.iter() {
             //Get the time limit
-            let time_lim = instruction.0;
+            let time_lim = instruction.duration;
 
             //Start the timer
             let local_time = SystemTime::now();
@@ -1073,7 +1084,7 @@ impl AbbRob<'_> {
 
 
                 //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                desired_speed = [instruction.1.0, instruction.1.1, 0.0];
+                desired_speed = instruction.lin_speeds;
 
                 //UNKNOWN BUG IN Y FORCE CONTROL ----- NEEDS INVERTING?
                 if self.force_axis == 1{
@@ -1084,12 +1095,11 @@ impl AbbRob<'_> {
 
             
 
-                let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
+                let sensor: EgmSensor = EgmSensor::set_speed(
                     seqno,
                     time,
-                    [0.0, 0.0, 0.0],
-                    self.ori.into(),
                     desired_speed,
+                    instruction.rot_speeds
                 );
                 egm_client
                     .send_egm(sensor)
@@ -1143,13 +1153,19 @@ impl AbbRob<'_> {
         let _ = ffunc.save_to_file(&ffunc_fp);
 
         //Calcualte the speed intructions
-        let desired_lat_speed = 0.1;
+        let desired_speed = 0.1;
+        let desired_rot_speed = 10.0;
+        let (traj, rots) = test_data.traj;
+        
+        let speed_instructions = if let Some(rots) = rots{
+            units::calc_pose_timing(&traj, &rots, desired_speed, desired_rot_speed)
 
-        let speed_instructions = calc_lateral_timing(&mut test_data.traj, desired_lat_speed);
-
+        }else{  
+            units::calc_xyz_timing(&traj, desired_speed)
+        };
         let mut total_time = 0.0;
         for instruction in speed_instructions.iter() {
-            total_time += instruction.0;
+            total_time += instruction.duration;
         }
 
         //Calculate the associated force instructions
@@ -1159,7 +1175,7 @@ impl AbbRob<'_> {
         let force_times = ffunc.as_time_f64(total_time);
 
         //Setup the force controller
-        let mut force_controller = AdmittanceAndIntegralController::create(5.0, 75.0, 0.0, 0.0005, test_data.traj[0][2]);
+        let mut force_controller = AdmittanceAndIntegralController::create(5.0, 75.0, 0.0, 0.0005, traj[0].z);
 
 
         //Setup the force filter
@@ -1179,21 +1195,21 @@ impl AbbRob<'_> {
         self.go_home_pos();
 
         let start_pos = [
-            test_data.traj[0][0],
-            test_data.traj[0][1],
-            test_data.traj[0][2],
+            traj[0].x,
+            traj[0].y,
+            traj[0].z,
         ];
 
-        println!("START height: {}", test_data.traj[0][2]);
+        println!("START height: {}", traj[0].z);
 
         self.write_marker(&test_data.data_filename, "TEST STARTED");
 
         //Move to the starting point
-        self.set_pos(start_pos);
+        self.set_pos(traj[0]);
 
         //Embed self if doing horizontal loading - simplistic  approach
         if self.force_axis != 2 {
-            self.set_pos([start_pos[0], start_pos[1], start_pos[2] - 25.0])
+            self.set_pos(Point::from([start_pos[0], start_pos[1], start_pos[2] - 25.0]))
         }
 
         //Read the values once
@@ -1262,12 +1278,12 @@ impl AbbRob<'_> {
 
         for (i, instruction) in speed_instructions.iter().enumerate() {
             //Get the time limit
-            let time_lim = instruction.0;
+            let time_lim = instruction.duration;
 
             //Start the timer
             let local_time = SystemTime::now();
 
-            force_controller.set_target_pos(test_data.traj[i][2]);
+            force_controller.set_target_pos(traj[i].z);
 
             //While the timer is running
 
@@ -1317,7 +1333,7 @@ impl AbbRob<'_> {
                 }
 
                 //Load the lateral instructions - then set the force_controlled axis to the desired speed
-                desired_speed = [instruction.1.0, instruction.1.1, 0.0];
+                desired_speed = instruction.lin_speeds;
 
                 //Invert direction for compenstation with force acis
                 if self.force_axis == 1{
@@ -1326,12 +1342,11 @@ impl AbbRob<'_> {
                     desired_speed[self.force_axis] = force_speed;
                 }            
 
-                let sensor: EgmSensor = EgmSensor::set_pose_set_speed(
+                let sensor: EgmSensor = EgmSensor::set_speed(
                     seqno,
                     time,
-                    [0.0, 0.0, 0.0],
-                    self.ori.into(),
                     desired_speed,
+                    instruction.rot_speeds
                 );
                 egm_client
                     .send_egm(sensor)
@@ -1814,8 +1829,10 @@ impl AbbRob<'_> {
         //Determine the controller
         let mut force_controller = PIDController::create_PID(0.02, 0.003, 0.001);
 
+        let (traj, _) = test_data.traj;
+
         //Move to start position (determined by trajectory choice)
-        self.set_pos(test_data.traj[0]);
+        self.set_pos(traj[0]);
 
         //Read the values once
         self.update_rob_info();
@@ -2010,11 +2027,19 @@ impl AbbRob<'_> {
             let mut test_data = TestData::create_test_data(self.config.test_fp(), self.force_mode_flag);
             
             //Create the set of speed instructions
-            let desired_lat_speed = 10.0;
+            let desired_speed = 10.0;
+            let desired_rot_speed = 10.0;
+            let (traj, rots) = test_data.traj;
+            
+            let speed_instructions = if let Some(rots) = rots{
+                units::calc_pose_timing(&traj, &rots, desired_speed, desired_rot_speed)
 
-            let speed_instructions = calc_lateral_timing(&mut test_data.traj, desired_lat_speed);
+            }else{  
+                units::calc_xyz_timing(&traj, desired_speed)
+            };
+
             //Move to the start position
-            self.set_pos(test_data.traj[0]);
+            self.set_pos(traj[0]);
             self.update_rob_info();
 
 
@@ -2066,7 +2091,7 @@ impl AbbRob<'_> {
 
         for instruction in speed_instructions.iter() {
             //Get the time limit
-            let time_lim = instruction.0;
+            let time_lim = instruction.duration;
 
             //Start the timer
             let local_time = SystemTime::now();
@@ -2096,7 +2121,7 @@ impl AbbRob<'_> {
                 }               
 
                 //Load the lateral instructions 
-                desired_speed = [instruction.1.0, instruction.1.1, 0.0];
+                desired_speed = instruction.lin_speeds;
                             
 
                 let sensor: EgmSensor = EgmSensor::set_pose_set_speed(

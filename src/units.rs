@@ -194,3 +194,139 @@ pub fn quart_euler_diff(q1: Quaternion, q2: Quaternion) -> Euler{
     quart_to_euler(quat_diff)
 
 }
+
+#[derive(Debug, Clone, Copy)]
+pub struct Timing{
+    pub duration : f64,
+    pub lin_speeds : [f64; 3],
+    pub rot_speeds: [f64;3]
+}
+
+
+
+/// Combine position and orientation into a single set of timing instructions.
+/// `traj` and `rots` must be the same length (one pose per waypoint).
+pub fn calc_pose_timing(
+    traj: &[Point],
+    rots: &[Quaternion],
+    desired_speed: f64,
+    desired_rot_speed: f64,
+) -> Vec<Timing> {
+    const EPS: f64 = 1e-9;
+
+
+    //Incase rotations or trajectories aren't defined - 
+    if rots.len() == 0{
+        return calc_xyz_timing(traj, desired_speed)
+    }else if traj.len() == 0{
+        return calc_wxyz_timing(rots, desired_rot_speed)
+    }
+
+
+    assert_eq!(traj.len(), rots.len(), "traj and rots must have equal length");
+
+
+    traj.windows(2)
+        .zip(rots.windows(2))
+        .map(|(p, r)| {
+            // Linear difference and the time it needs on its own
+            let lin = p[0].diff(p[1]);
+            let lin_diff = [lin.x, lin.y, lin.z];
+            let dist = lin.eucl_magnitude();
+            let t_lin = if dist < EPS || desired_speed.abs() < EPS {
+                0.0
+            } else {
+                dist / desired_speed.abs()
+            };
+
+            // Rotational difference and the time it needs on its own
+            let d = quart_euler_diff(r[0], r[1]);
+            let rot_diff = [d.roll, d.pitch, d.yaw];
+            let max_rot = rot_diff.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+            let t_rot = if max_rot < EPS || desired_rot_speed.abs() < EPS {
+                0.0
+            } else {
+                max_rot / desired_rot_speed.abs()
+            };
+
+            // The slower of the two sets the segment time
+            let duration = t_lin.max(t_rot);
+
+            if duration < EPS {
+                return Timing { duration: 0.0, lin_speeds: [0.0; 3], rot_speeds: [0.0; 3] };
+            }
+
+            // Re-derive every axis speed from the shared duration
+            Timing {
+                duration,
+                lin_speeds: lin_diff.map(|v| v / duration),
+                rot_speeds: rot_diff.map(|v| v / duration),
+            }
+        })
+        .collect()
+}
+
+///Calculate the orthogonal speeds of the axis to achieve a desired trajectory
+pub fn calc_xyz_timing(traj: &[Point], desired_speed : f64) -> Vec<Timing>{
+
+    const EPS : f64 = 1e-9;
+
+    traj.windows(2)
+    .map(|pair| {
+
+        let (p1, p2) = (pair[0], pair[1]);
+
+        //Get the difference of the points
+        let diff = p1.diff(p2);
+
+        //Get the total distance required to move
+        let dist = diff.eucl_magnitude();
+
+        //Calculate the time it will take at the desired speed
+        let time = dist/desired_speed;
+
+        //Calculate the speeds
+        let speeds = [diff.x/time, diff.y/time, diff.z/time];
+
+        Timing { 
+            duration: time, 
+            lin_speeds: speeds, 
+            rot_speeds: [0.0, 0.0, 0.0]
+        }
+
+    }).collect()
+
+}
+
+
+///Convert a slice of quaternions into linear rotational speeds
+pub fn calc_wxyz_timing(rots: &[Quaternion], desired_rot_speed : f64) -> Vec<Timing>{
+
+    const EPS: f64 = 1e-9;
+
+    rots.windows(2)
+        .map(|pair| {
+            
+            let d = quart_euler_diff(pair[0], pair[1]);
+            let diff = [d.roll, d.pitch, d.yaw];
+
+            // Largest single-axis change decides how long the segment takes
+            let max_diff = diff.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+
+            if max_diff < EPS || desired_rot_speed.abs() < EPS {
+                // No rotation (or no speed): zero-time, zero-speed segment
+                return Timing { duration: 0.0, lin_speeds: [0.0, 0.0, 0.0], rot_speeds: [0.0, 0.0, 0.0] };
+            }
+
+            let duration = max_diff / desired_rot_speed.abs();
+            let speeds = [diff[0] / duration, diff[1] / duration, diff[2] / duration];
+
+            Timing { 
+            duration, 
+            lin_speeds: [0.0, 0.0, 0.0], 
+            rot_speeds: speeds
+            }
+
+        })
+        .collect()
+}

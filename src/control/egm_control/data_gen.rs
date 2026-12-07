@@ -141,6 +141,12 @@ impl EgmCartesianSpeed {
             value: vec![xyz[0], xyz[1], xyz[2], 0.0, 0.0, 0.0],
         }
     }
+
+    ///Create an xyz and pitch-yaw-rol speed 
+    pub fn create_egm_speed(xyz: [f64;3], pyr : [f64; 3]) -> Self{
+        //Pitch-Yaw-Roll for the Euler angles
+        EgmCartesianSpeed { value : vec![xyz[0], xyz[1], xyz[2], pyr[2], pyr[1], pyr[0]]}
+    }
 }
 
 impl EgmJoints {
@@ -192,6 +198,16 @@ impl EgmSpeedRef {
             external_joints: None,
         }
     }
+
+     ///Create an xyz and pitch-yaw-rol speed 
+    pub fn create_egm_speed(xyz: [f64;3], pyr : [f64; 3]) -> Self{
+        //Pitch-Yaw-Roll for the Euler angles
+        EgmSpeedRef { 
+            cartesians: Some(EgmCartesianSpeed::create_egm_speed(xyz, pyr)),
+            joints: None,
+            external_joints : None}
+    }
+
 }
 
 //Note: No need to extract feedback vars as all are pub
@@ -270,6 +286,24 @@ impl EgmSensor {
             planned: Some(EgmPlanned::create_egm_planned_cartesian(xyz, wxyz, time)),
             speed_ref: Some(EgmSpeedRef::create_egm_speed_linear(xyz_speed)),
         }
+    }
+
+    ///Create a desired linear speed command
+    pub fn set_speed(
+        seqno: u32,
+        time: (u64, u64),
+        xyz_speed : [f64;3],
+        rot_speed : [f64;3]
+    ) -> Self{
+
+        let clock = EgmClock::from(time);
+
+        EgmSensor {
+            header: Some(EgmHeader::create_header(seqno, clock.as_timestamp_ms())),
+            planned: Some(EgmPlanned::create_egm_planned_cartesian([0.0,0.0,0.0], [0.0,0.0,0.0,0.0], time)),
+            speed_ref: Some(EgmSpeedRef::create_egm_speed(xyz_speed, rot_speed)),
+        }
+
     }
 
     ///Create a desired joint position command
