@@ -6,7 +6,7 @@ use anyhow::bail;
 use std::io::{Read,Write};
 use std::time::Duration;
 use std::thread::sleep;
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::Sender;
 use rustgeomapping::data_types::heightmap::Heightmap;
 use tokio::sync::watch;
 
@@ -163,7 +163,7 @@ impl CamSysCntrl{
 
         //UDP setup----------
         //Open the local socket
-        let mut data_stream = UdpSocket::bind("0.0.0.0:8080")?;
+        let data_stream = UdpSocket::bind("0.0.0.0:8080")?;
 
         //Connect to the remote socket
         data_stream.connect("192.168.55.1:8080")?;
@@ -286,7 +286,7 @@ impl CamSysCntrl{
         println!("Waiting to recieve the heightmap");
         
         //Should have a timeout that stops really
-        while true{
+        loop{
             //Read until packet recieved
             if data_stream.recv(&mut hmap_buf).is_ok(){
                 break;
@@ -302,7 +302,7 @@ impl CamSysCntrl{
         //Get the number of packets to recieve
         for i in 0..no_of_packets{
 
-            while true{
+            loop{
                 //Read until packet recieved
                 if data_stream.recv(&mut hmap_buf).is_ok(){
                     break;

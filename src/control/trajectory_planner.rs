@@ -1,11 +1,10 @@
 ///Generates xyz trajectories for tests
 use anyhow::bail;
-use scirs2_signal::RootLocusResult;
 use std::f64::consts::PI;
 use std::fs::File;
 use std::io::{BufRead, stdin};
 use std::{fs, io};
-use crate::units::{self, Euler, Point, Quaternion, quart_euler_diff, quart_to_euler};
+use crate::units::{Point, Quaternion};
 
 ///The trajectories that have been implemented
 const IMPL_TRAJS: [&str; 7] = [
@@ -303,7 +302,7 @@ fn cust_traj_handler() -> Option<(Vec<Point>, Option<Vec<Quaternion>>)> {
             traj_str = line.unwrap();        
 
             //Parse each trajectory coordinate via comma
-            let mut split_traj : Vec<&str> = traj_str.split(",").collect();
+            let split_traj : Vec<&str> = traj_str.split(",").collect();
 
             let split_traj : Vec<String> = split_traj.iter().map(|str| {
                 str.replace(&['(', ')'][..], "")

@@ -2,8 +2,7 @@
 use crate::config::Config;
 use crate::control::egm_control::abb_egm::{EgmRobot, EgmSensor};
 use crate::control::egm_control::egm_udp::EgmServer;
-use crate::control::force_control::controllers::{AdaptiveAdmittanceController, PIDController};
-use crate::control::force_control::controllers::PIDWithNNTuner;
+use crate::control::force_control::controllers::PIDController;
 use crate::control::force_control::controllers::AdmittanceAndIntegralController;
 use crate::control::force_control::force_function_generator::ForceFunctionGenerator;
 use crate::control::misc_tools::misc::wait_for_enter;
@@ -11,17 +10,16 @@ use crate::control::misc_tools::string_tools;
 use crate::control::trajectory_planner;
 use crate::networking::tcp_sock;
 use crate::{CamSysCntrl, units};
-use crate::units::{Point, Quaternion, calc_pose_timing};
+use crate::units::{Point, Quaternion};
 use anyhow::bail;
-use scirs2_signal::filter::FilterTypeParam;
 use scirs2_signal::streaming::StreamingIIR;
 use scirs2_signal::streaming::filters::BiquadCoeffs;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::{prelude::*, stdin};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
-use scirs2_signal::{FilterType, StreamingIIRFilter, butter};
+use scirs2_signal::butter;
 
 
 use tokio::sync::watch;
@@ -573,7 +571,7 @@ impl AbbRob<'_> {
 
         let mut seqno = 0;
         let mut cnt = 0;
-        let mut desired_speed: [f64; 3];
+        let _desired_speed: [f64; 3];
 
         //Run the trajectory 
         for instruction in speed_instructions.iter() {
@@ -720,7 +718,7 @@ impl AbbRob<'_> {
         let mut filt = StreamingIIR::new(vec![biquad]).expect("Failed to create IIR");
 
         //D = 0.001 too low - integral increased for steady state err reduction
-        let filt_phase3_gains = [0.001, 0.001, 0.0001]; 
+        let _filt_phase3_gains = [0.001, 0.001, 0.0001]; 
 
         //Log the config
         self.log_config(&test_data.config_filename);
@@ -755,13 +753,13 @@ impl AbbRob<'_> {
         //Create the thread piping system
         let(pos_tx, pos_rx)  = watch::channel([self.pos[0] as f32, self.pos[1] as f32, self.pos[2] as f32, self.ori[0] as f32, self.ori[1] as f32, self.ori[2] as f32, self.ori[3] as f32]);
 
-        let (hmap_tx, hmap_rx) = mpsc::channel();
+        let (hmap_tx, _hmap_rx) = mpsc::channel();
 
         let (cntrl_tx, cntrl_rx) = watch::channel(0);
 
         //Spawn the cam system thread
         println!("Spinning up camera control thread....");
-        let cam_sys_thread = thread::spawn(|| {
+        let _cam_sys_thread = thread::spawn(|| {
             if let Ok(mut cam_sys) = CamSysCntrl::default_connect(pos_rx, hmap_tx, cntrl_rx, rust_filepath){
 
                 cam_sys.start_system().unwrap();
@@ -789,7 +787,7 @@ impl AbbRob<'_> {
 
         let mut seqno = 0;
 
-        let mut desired_speed: [f64; 3];
+        let desired_speed: [f64; 3];
 
         //SETUP COMPLETE-----------------------
 
@@ -1221,13 +1219,13 @@ impl AbbRob<'_> {
         //Create the thread piping system
         let(pos_tx, pos_rx)  = watch::channel([self.pos[0] as f32, self.pos[1] as f32, self.pos[2] as f32, self.ori[0] as f32, self.ori[1] as f32, self.ori[2] as f32, self.ori[3] as f32]);
 
-        let (hmap_tx, hmap_rx) = mpsc::channel();
+        let (hmap_tx, _hmap_rx) = mpsc::channel();
 
         let (cntrl_tx, cntrl_rx) = watch::channel(0);
 
         //Spawn the cam system thread
         println!("Spinning up camera control thread....");
-        let cam_sys_thread = thread::spawn(|| {
+        let _cam_sys_thread = thread::spawn(|| {
             if let Ok(mut cam_sys) = CamSysCntrl::default_connect(pos_rx, hmap_tx, cntrl_rx, rust_filepath){
 
                 cam_sys.start_system().unwrap();
@@ -1821,7 +1819,7 @@ impl AbbRob<'_> {
         const MAX_SPEED : f64 = 10.0;
 
         //Create the test data and the filepaths
-        let mut test_data = TestData::create_test_data(self.config.test_fp(), self.force_mode_flag);
+        let test_data = TestData::create_test_data(self.config.test_fp(), self.force_mode_flag);
 
         //Determine the target load forces
         let target_forces = [10.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0, 1000.0];
@@ -1863,7 +1861,7 @@ impl AbbRob<'_> {
 
 
                 //Send the speed instruction to the robot via EGM
-                let mut desired_speed: [f64; 3];
+                let desired_speed: [f64; 3];
 
                 //Get the egm message
                 let msg = egm_client.recv_egm().expect("Failed to get egm message");
@@ -1883,7 +1881,7 @@ impl AbbRob<'_> {
                 }
 
                 //Apply the controller
-                let mut force_speed = force_controller
+                let force_speed = force_controller
                     .calc_op(self.force_err)
                     .expect("Failed to calculate desired axis speed")
                     .clamp(-MAX_SPEED, MAX_SPEED);
@@ -1921,7 +1919,7 @@ impl AbbRob<'_> {
                     println!("Force: {} - Target: {} - Error: {}", self.force[2], self.force_target, self.force_err);
 
                     //Send the speed instruction to the robot via EGM
-                    let mut desired_speed: [f64; 3];
+                    let desired_speed: [f64; 3];
 
                     //Get the egm message
                     let msg = egm_client.recv_egm().expect("Failed to get egm message");
@@ -2024,7 +2022,7 @@ impl AbbRob<'_> {
         fn map_terrain(&mut self){
 
             //Create the test data
-            let mut test_data = TestData::create_test_data(self.config.test_fp(), self.force_mode_flag);
+            let test_data = TestData::create_test_data(self.config.test_fp(), self.force_mode_flag);
             
             //Create the set of speed instructions
             let desired_speed = 10.0;
@@ -2055,7 +2053,7 @@ impl AbbRob<'_> {
 
             //Spawn the cam system thread
             println!("Spinning up camera control thread....");
-            let cam_sys_thread = thread::spawn(|| {
+            let _cam_sys_thread = thread::spawn(|| {
                 if let Ok(mut cam_sys) = CamSysCntrl::default_connect(pos_rx, hmap_tx, cntrl_rx, rust_filepath){
 
                     cam_sys.start_system().unwrap();

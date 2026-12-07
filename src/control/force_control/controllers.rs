@@ -232,7 +232,7 @@ impl PIDWithNNTuner{
         //Backpropogate the network using the past 100 error measurements
         let new_loss = Tensor::zeros(1, (tch::Kind::Double, Device::cuda_if_available()));
         //Take the square of every error and sum them
-        let mut err_hist_sum : f64 = err_hist.iter().fold(0.0, |acc, x| acc + (x.powi(2)));
+        let err_hist_sum : f64 = err_hist.iter().fold(0.0, |acc, x| acc + (x.powi(2)));
         //err_hist_sum += self.controller.kp_gain.powi(2) + self.controller.ki_gain.powi(2) + self.controller.kd_gain.powi(2);
         self.loss.set_data(&new_loss.fill( err_hist_sum/err_hist.len() as f64));
         self.opt.backward_step(&self.loss);

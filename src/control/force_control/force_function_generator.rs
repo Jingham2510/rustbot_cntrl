@@ -1,6 +1,5 @@
 ///This file contains functions required for creation of force function generators
 use anyhow::bail;
-use std::char::MAX;
 use std::f64::consts::PI;
 use std::fs::OpenOptions;
 use std::io::{Write, stdin};

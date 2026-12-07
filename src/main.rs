@@ -11,11 +11,6 @@ mod cam_sys_cntrl;
 use crate::config::Config;
 use crate::control::force_control::force_function_generator::ForceFunctionGenerator;
 use cam_sys_cntrl::cam_sys_cntrl::CamSysCntrl;
-use std::sync::mpsc;
-use rustgeomapping::data_types::heightmap::Heightmap;
-use tokio::sync::watch;
-use std::thread;
-use std::process::{Command, Stdio};
 
 
 
