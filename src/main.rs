@@ -21,6 +21,10 @@ use std::process::{Command, Stdio};
 
 use control::abb_rob;
 
+
+pub mod units;
+
+
 const VER_NUM: &str = "V0.9";
 //Program title
 const TITLE: &str = "Rustbot Control";

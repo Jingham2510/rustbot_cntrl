@@ -1,5 +1,25 @@
-//!A set of tools to convert from Quaternions to ZYX Euler angles
+//! A collection of standard units used in the control process
 //!Implementations/Calculations taken from: https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html
+
+
+pub struct Position{
+    pub x: f64,
+    pub y: f64,
+    pub z: f64
+}
+
+impl From<[f64; 3]> for Position {
+    ///Create a quaternion from an array
+    fn from(value: [f64; 3]) -> Self {
+        Position {
+            x: value[0],
+            y: value[1],
+            z: value[2],
+        }
+    }
+}
+
+
 
 ///The quaternion structure
 #[derive(Clone, Copy)]
@@ -91,4 +111,12 @@ pub fn quart_rotate(q1: Quaternion, q2: Quaternion) -> Quaternion {
     let z = (q1.w * q2.z) + (q1.z * q2.w) + (q1.x * q2.y) - (q1.y * q2.x);
 
     Quaternion { w, x, y, z }
+}
+
+
+
+pub fn quart_euler_diff(q1: Quaternion, q2: Quaternion) -> Euler{
+
+
+    todo!()
 }

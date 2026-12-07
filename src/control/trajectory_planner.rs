@@ -4,6 +4,7 @@ use std::f64::consts::PI;
 use std::fs::File;
 use std::io::{BufRead, stdin};
 use std::{fs, io};
+use crate::units::{self, Position, Quaternion};
 
 ///The trajectories that have been implemented
 const IMPL_TRAJS: [&str; 7] = [
@@ -20,10 +21,10 @@ const IMPL_TRAJS: [&str; 7] = [
 const DEFAULT_Z : f64 = 65.0;
 
 ///Generates a trajectory bsaed on string input from user
-pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyhow::Error> {
+pub fn traj_gen(traj: &str) -> Result<(Vec<Position>, Option<Vec<Quaternion>>), anyhow::Error> {
     //Define the trajcetory - it will be of unknown size so have to store on the heap
-    let mut trajectory: Vec<[f64;3]> = Vec::new();
-    let mut rotation : Vec<[f64;4]> = Vec::new();
+    let mut trajectory: Vec<Position> = Vec::new();
+    let mut rotation : Vec<Quaternion> = Vec::new();
 
     match traj.to_lowercase().as_str() {
         //Line trajectory
@@ -39,7 +40,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
             let start_pos = [line_x, start_y + offset, line_z];
             let end_pos = [line_x, end_y + offset, line_z];
 
-            trajectory = vec![start_pos, end_pos];
+            trajectory = vec![start_pos.into(), end_pos.into()];
         }
 
         //Backwards line
@@ -52,7 +53,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
             let start_pos = [line_x, start_y, line_z];
             let end_pos = [line_x, end_y, line_z];
 
-            trajectory = vec![end_pos, start_pos];
+            trajectory = vec![end_pos.into(), start_pos.into()];
         }
 
         //Straight line trajectory - discretised into multiple points
@@ -69,14 +70,14 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
 
             let dist_per_pnt = (end_y - start_y) / num_of_points as f64;
 
-            trajectory = vec![start_pos];
+            trajectory = vec![start_pos.into()];
 
             //Add all the middle points
             for i in 1..num_of_points {
-                trajectory.push([line_x, start_y + (i as f64 * dist_per_pnt), DEFAULT_Z]);
+                trajectory.push(Position::from([line_x, start_y + (i as f64 * dist_per_pnt), DEFAULT_Z]));
             }
 
-            trajectory.push(end_pos);
+            trajectory.push(end_pos.into());
         }
 
         //A circular trajectory
@@ -90,11 +91,11 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
 
             //Create the circle trajectory
             for i in 1..(360 * loops) {
-                trajectory.push([
+                trajectory.push(Position::from([
                     centre.0 + ((i as f64 * (PI / 180.0)).sin() * radius),
                     centre.1 + ((i as f64 * (PI / 180.0)).cos() * radius),
                     centre.2,
-                ]);
+                ]));
             }
         }
 
@@ -113,11 +114,11 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
 
             //Create the circle trajectory
             for i in 1..(360 * loops) {
-                trajectory.push([
+                trajectory.push(Position::from([
                     centre.0 + ((i as f64 * (PI / 180.0)).sin() * curr_r),
                     centre.1 + ((i as f64 * (PI / 180.0)).cos() * curr_r),
                     centre.2,
-                ]);
+                ]));
 
                 if start_r <= stop_r {
                     curr_r = start_r + ((stop_r - start_r).abs() * (i / (360 * loops)) as f64);
@@ -138,7 +139,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
             let end_pos = [line_x, end_y, end_z];
 
             //Ensure the trajectory starts in the right position
-            trajectory = vec![start_pos, end_pos];
+            trajectory = vec![start_pos.into(), end_pos.into()];
         }
 
         //Three straight lines with different depths
@@ -157,15 +158,15 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
 
             for i in 0..no_of_lines {
                 for j in 0..=pnts_per_line {
-                    trajectory.push([
+                    trajectory.push(Position::from([
                         start_x + (i as f64 * line_sep),
                         (start_y + (step * j as f64)),
                         start_z - (i as f64 * depth_sep),
-                    ]);
+                    ]));
                 }
 
                 //Go home to not disturb the other lines
-                trajectory.push([start_x + (i as f64 * line_sep), start_y, DEFAULT_Z + 50.0])
+                trajectory.push(Position::from([start_x + (i as f64 * line_sep), start_y, DEFAULT_Z + 50.0]))
             }
         }
 
@@ -179,19 +180,19 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
             //NORMALLY 300
             for i in 1..300 {
                 if i % 2 == 0 {
-                    trajectory.push([start_x + WIGGLE_MOVE, start_y, DEFAULT_Z]);
+                    trajectory.push(Position::from([start_x + WIGGLE_MOVE, start_y, DEFAULT_Z]));
                 }
                 if i % 3 == 0 {
-                    trajectory.push([start_x, start_y, DEFAULT_Z]);
+                    trajectory.push(Position::from([start_x, start_y, DEFAULT_Z]));
                 }
                 if i % 4 == 0 {
-                    trajectory.push([start_x - WIGGLE_MOVE, start_y, DEFAULT_Z]);
+                    trajectory.push(Position::from([start_x - WIGGLE_MOVE, start_y, DEFAULT_Z]));
                 }
                 if i % 5 == 0 {
-                    trajectory.push([start_x, start_y + WIGGLE_MOVE, DEFAULT_Z]);
+                    trajectory.push(Position::from([start_x, start_y + WIGGLE_MOVE, DEFAULT_Z]));
                 }
                 if i % 6 == 0 {
-                    trajectory.push([start_x, start_y - WIGGLE_MOVE, DEFAULT_Z]);
+                    trajectory.push(Position::from([start_x, start_y - WIGGLE_MOVE, DEFAULT_Z]));
                 }
             }
         }
@@ -207,13 +208,13 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
             let start_pos = [line_x, line_y, start_z];
             let end_pos = [line_x, line_y, end_z];
 
-            trajectory = vec![start_pos, end_pos];
+            trajectory = vec![start_pos.into(), end_pos.into()];
         }
 
         //Trajectory that hovers above the entire terrain to map out the whole thing
         "map" =>{
 
-            trajectory = vec![[25.37, 1786.00, DEFAULT_Z], [25.33, 2554.89, DEFAULT_Z], [387.91, 2554.93, DEFAULT_Z], [387.93, 1814.03, DEFAULT_Z], [785.68, 1819.25, DEFAULT_Z], [85.64, 2504.83, DEFAULT_Z]]
+            trajectory = vec![Position::from([25.37, 1786.00, DEFAULT_Z]), Position::from([25.33, 2554.89, DEFAULT_Z]), Position::from([387.91, 2554.93, DEFAULT_Z]), Position::from([387.93, 1814.03, DEFAULT_Z]), Position::from([785.68, 1819.25, DEFAULT_Z]), Position::from([85.64, 2504.83, DEFAULT_Z])]
 
 
         }
@@ -249,7 +250,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<[f64;3]>, Option<Vec<[f64;4]>>), anyh
 }
 
 ///Reads a custom trajectory file and creates the xyz vector
-fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
+fn cust_traj_handler() -> Option<(Vec<Position>, Option<Vec<Quaternion>>)> {
     //Stored within the local directory for the project! (updated manually with custom trajectories)
     const CUST_TRAJ_LOC: &str = "./cust_trajs/";
 
@@ -290,8 +291,8 @@ fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
     //Attempt to match to a trajectory in the directory
     if let Ok(file) = File::open(format!("{}{}.traj", CUST_TRAJ_LOC, user_inp.trim())) {
         //Create an empty vector
-        let mut traj: Vec<[f64;3]> = vec![];
-        let mut rot : Vec<[f64;4]> = vec![];
+        let mut traj: Vec<Position> = vec![];
+        let mut rot : Vec<Quaternion> = vec![];
 
         //Extract each line containing the trajectory info
         let mut traj_str = String::new();
@@ -315,7 +316,7 @@ fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
             let z : f64 = split_traj[2].parse().unwrap();
 
             //Place new point in trajectory  
-            traj.push([x, y, z]);
+            traj.push(Position::from([x, y, z]));
 
 
             //If the trajectory contains a rotational component
@@ -325,7 +326,7 @@ fn cust_traj_handler() -> Option<(Vec<[f64;3]>, Option<Vec<[f64;4]>>)> {
                 let y : f64 = split_traj[5].parse().unwrap();
                 let z : f64 = split_traj[6].parse().unwrap();
 
-                rot.push([w, x, y, z])
+                rot.push(Quaternion::from([w, x, y, z]))
 
             }
         
