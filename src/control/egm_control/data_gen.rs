@@ -145,7 +145,7 @@ impl EgmCartesianSpeed {
     ///Create an xyz and pitch-yaw-rol speed 
     pub fn create_egm_speed(xyz: [f64;3], pyr : [f64; 3]) -> Self{
         //Pitch-Yaw-Roll for the Euler angles
-        EgmCartesianSpeed { value : vec![xyz[0], xyz[1], xyz[2], pyr[2], pyr[1], pyr[0]]}
+        EgmCartesianSpeed { value : vec![xyz[0], xyz[1], xyz[2], pyr[0], pyr[1], pyr[2]]}
     }
 }
 
@@ -293,14 +293,16 @@ impl EgmSensor {
         seqno: u32,
         time: (u64, u64),
         xyz_speed : [f64;3],
-        rot_speed : [f64;3]
+        rot_speed : [f64;3],
+        wxyz : [f64;4]
     ) -> Self{
 
         let clock = EgmClock::from(time);
 
         EgmSensor {
             header: Some(EgmHeader::create_header(seqno, clock.as_timestamp_ms())),
-            planned: Some(EgmPlanned::create_egm_planned_cartesian([0.0,0.0,0.0], [0.0,0.0,0.0,0.0], time)),
+            //Planned position ignored 
+            planned: Some(EgmPlanned::create_egm_planned_cartesian([0.0, 0.0, 0.0], wxyz, time)),            
             speed_ref: Some(EgmSpeedRef::create_egm_speed(xyz_speed, rot_speed)),
         }
 

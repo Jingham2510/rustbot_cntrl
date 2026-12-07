@@ -231,7 +231,7 @@ pub fn calc_pose_timing(
         .map(|(p, r)| {
             // Linear difference and the time it needs on its own
             let lin = p[0].diff(p[1]);
-            let lin_diff = [lin.x, lin.y, lin.z];
+            let lin_diff = [lin.x, -lin.y, lin.z];
             let dist = lin.eucl_magnitude();
             let t_lin = if dist < EPS || desired_speed.abs() < EPS {
                 0.0
@@ -241,7 +241,7 @@ pub fn calc_pose_timing(
 
             // Rotational difference and the time it needs on its own
             let d = quart_euler_diff(r[0], r[1]);
-            let rot_diff = [d.roll, d.pitch, d.yaw];
+            let rot_diff = [d.roll.to_degrees(), d.pitch.to_degrees(), d.yaw.to_degrees()];
             let max_rot = rot_diff.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
             let t_rot = if max_rot < EPS || desired_rot_speed.abs() < EPS {
                 0.0
@@ -299,7 +299,7 @@ pub fn calc_xyz_timing(traj: &[Point], desired_speed : f64) -> Vec<Timing>{
 }
 
 
-///Convert a slice of quaternions into linear rotational speeds
+///Convert a slice of quaternions into linear rotational speeds (in deg/s)
 pub fn calc_wxyz_timing(rots: &[Quaternion], desired_rot_speed : f64) -> Vec<Timing>{
 
     const EPS: f64 = 1e-9;
@@ -308,7 +308,7 @@ pub fn calc_wxyz_timing(rots: &[Quaternion], desired_rot_speed : f64) -> Vec<Tim
         .map(|pair| {
             
             let d = quart_euler_diff(pair[0], pair[1]);
-            let diff = [d.roll, d.pitch, d.yaw];
+            let diff = [d.roll.to_degrees(), d.pitch.to_degrees(), d.yaw.to_degrees()];
 
             // Largest single-axis change decides how long the segment takes
             let max_diff = diff.iter().fold(0.0_f64, |m, v| m.max(v.abs()));

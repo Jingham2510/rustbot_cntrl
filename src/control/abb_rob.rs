@@ -484,7 +484,7 @@ impl AbbRob<'_> {
 
         if let Ok(_resp) = self
                 .socket
-                .req(&format!("STPS:[{},{},{},{},{},{},{}]", pnt.x, pnt.y, pnt.z, rot.w, rot.x, rot.y, rot.z))
+                .req(&format!("STPS:[[{},{},{}],[{},{},{},{}]]", pnt.x, pnt.y, pnt.z, rot.w, rot.x, rot.y, rot.z))
         {
             println!("Response!");
             //self.update_rob_info();
@@ -573,6 +573,8 @@ impl AbbRob<'_> {
         let mut cnt = 0;
         let _desired_speed: [f64; 3];
 
+      
+
         //Run the trajectory 
         for instruction in speed_instructions.iter() {
             //Get the time limit
@@ -585,6 +587,8 @@ impl AbbRob<'_> {
             while local_time.elapsed().unwrap().as_secs_f64() < time_lim {
                 //Get the egm message
                 let msg = egm_client.recv_egm().expect("Failed to get egm message");
+
+                //println!("{:?}", msg);
 
                 let time = msg.get_time().expect("Failed to get egm time");
 
@@ -605,7 +609,8 @@ impl AbbRob<'_> {
                     seqno,
                     time,
                     instruction.lin_speeds,
-                    instruction.rot_speeds
+                    instruction.rot_speeds,
+                    self.ori.into()
                 );
 
                 egm_client
@@ -1097,7 +1102,8 @@ impl AbbRob<'_> {
                     seqno,
                     time,
                     desired_speed,
-                    instruction.rot_speeds
+                    instruction.rot_speeds,
+                    self.ori.into()
                 );
                 egm_client
                     .send_egm(sensor)
@@ -1344,7 +1350,8 @@ impl AbbRob<'_> {
                     seqno,
                     time,
                     desired_speed,
-                    instruction.rot_speeds
+                    instruction.rot_speeds,
+                    self.ori.into()
                 );
                 egm_client
                     .send_egm(sensor)
