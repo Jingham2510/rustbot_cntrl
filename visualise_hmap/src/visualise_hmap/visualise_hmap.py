@@ -60,7 +60,7 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 
-def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-25-inter-5-full-run"):
+def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-100-inter-5"):
 
     #Account for no float on text
     if no == 0.0:
