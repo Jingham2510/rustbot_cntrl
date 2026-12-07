@@ -1,12 +1,25 @@
 //! A collection of standard units used in the control process
 //!Implementations/Calculations taken from: https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html
-use std::fmt;
+use std::{fmt, ops::Sub};
 
 #[derive(Clone, Copy)]
 pub struct Point{
     pub x: f64,
     pub y: f64,
     pub z: f64
+}
+
+
+impl Point{
+    ///Get the xyz distance between a point as a vector point
+    pub fn diff(self, p2 : Point) -> Point{
+        Point { x: self.x - p2.x, y: self.y - p2.y, z: self.z - p2.z}
+    }
+
+    ///Calculate the xyz euclidean magnitude
+    pub fn eucl_magnitude(&self) -> f64{
+        (self.x.powi(2) + self.y.powi(2) + self.z.powi(2)).sqrt()
+    }
 }
 
 impl From<[f64; 3]> for Point {
@@ -96,16 +109,29 @@ impl fmt::Debug for Quaternion {
 #[derive(Clone, Copy)]
 pub struct Euler {
     ///x
-    roll: f64,
+    pub roll: f64,
     ///y
-    pitch: f64,
+    pub pitch: f64,
     ///z
-    yaw: f64,
+    pub yaw: f64,
 }
 
 ///f64 Pi alias
 const PI: f64 = std::f64::consts::PI;
 const GIMBAL_EPS : f64 = 1e-6;
+
+
+impl Sub for Euler{
+    type Output = Euler;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Euler{
+            roll: self.roll - rhs.roll,
+            pitch: self.pitch - rhs.pitch,
+            yaw: self.yaw - rhs.yaw
+        }
+    }
+}
 
 
 ///Convert a quaternion to a Euler angle

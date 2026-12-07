@@ -1,10 +1,11 @@
 ///Generates xyz trajectories for tests
 use anyhow::bail;
+use scirs2_signal::RootLocusResult;
 use std::f64::consts::PI;
 use std::fs::File;
 use std::io::{BufRead, stdin};
 use std::{fs, io};
-use crate::units::{self, Point, Quaternion};
+use crate::units::{self, Euler, Point, Quaternion, quart_euler_diff, quart_to_euler};
 
 ///The trajectories that have been implemented
 const IMPL_TRAJS: [&str; 7] = [
@@ -347,96 +348,57 @@ fn cust_traj_handler() -> Option<(Vec<Point>, Option<Vec<Quaternion>>)> {
 
 
 
-///Calculates the required xy speeds to achieve a desired trajectory based on a desired speed
-///Return format (time of speed (s), (X speed (mm/s), Y speed (mm/s))
-pub fn calc_lateral_timing(traj: &mut [Point], des_lat_speed: f64) -> Vec<(f64, [f64;2])> {
-    let mut timing_instructions: Vec<(f64, [f64;2])> = vec![];
-
-    let mut last_pnt = traj[0];
-
-    //Iterate through the trajectory of the robot
-    for (i, pnt) in traj.iter_mut().enumerate() {
-        //Skip the first point
-        if i == 0 {
-            continue;
-        }
-
-        let xy_distances: (f64, f64) = ((pnt.x - last_pnt.x), (pnt.y - last_pnt.y));
-
-        //Calculate distance between points
-        let lat_distance = (xy_distances.0.powi(2) + xy_distances.1.powi(2)).sqrt();
-
-        let mut req_x_speed;
-        let mut req_y_speed;
-
-        //If either X or Y are not changing
-        if xy_distances.0 == 0.0 {
-            req_x_speed = 0.0;
-            req_y_speed = des_lat_speed
-        } else if xy_distances.1 == 0.0 {
-            req_x_speed = des_lat_speed;
-            req_y_speed = 0.0;
-        } else {
-            //Determine the end-eff speed as a combination of XY based on the XY ratio of the distance
-            let xy_ratio = (xy_distances.0 / xy_distances.1).abs();
-
-            req_y_speed = (des_lat_speed.powi(2) / (xy_ratio.powi(2) + 1.0)).sqrt();
-            req_x_speed = xy_ratio * req_y_speed;
-        }
-
-        //If the robot needs to move in a negative direction
-        if pnt.x < last_pnt.x {
-            req_x_speed = -req_x_speed;
-        }
-        if pnt.y < last_pnt.y {
-            req_y_speed = -req_y_speed;
-        }
-
-        //Create the timing instruction
-        timing_instructions.push((lat_distance / des_lat_speed, [req_x_speed, req_y_speed]));
-
-        last_pnt = *pnt;
-    }
-
-    timing_instructions
-}
-
 ///Calculate the orthogonal speeds of the axis to achieve a desired trajectory
 pub fn calc_xyz_timing(traj: &mut [Point], desired_speed : f64) -> Vec<(f64, [f64;3])>{
- let mut timing_instructions: Vec<(f64, [f64;3])> = vec![];
 
-    let mut last_pnt = traj[0];
+    const EPS : f64 = 1e-9;
 
-    //Iterate through the trajectory of the robot
-    for (i, pnt) in traj.iter_mut().enumerate() {
-        //Skip the first point
-        if i == 0 {
-            continue;
-        }
+    traj.windows(2)
+    .map(|pair| {
+
+        let (p1, p2) = (pair[0], pair[1]);
+
+        //Get the difference of the points
+        let diff = p1.diff(p2);
+
         //Get the total distance required to move
-        let (del_x, del_y, del_z) = (pnt.x - last_pnt.x, pnt.y - last_pnt.y, pnt.z - last_pnt.z);
+        let dist = diff.eucl_magnitude();
 
-        let total_distance = (del_x.powi(2) + del_y.powi(2) + del_z.powi(2)).sqrt();
+        //Calculate the time it will take at the desired speed
+        let time = dist/desired_speed;
 
-        let time = total_distance / desired_speed;
+        //Calculate the speeds
+        let speeds = [diff.x/time, diff.y/time, diff.z/time];
 
-        let speeds = [del_x/time, del_y/time, del_z/time];
+        (time, speeds)
 
-
-        //Add the instruction
-        timing_instructions.push((time, speeds));
-
-        //Update the last point
-        last_pnt = *pnt;
-    }
-    timing_instructions
+    }).collect()
 
 }
 
 
-pub fn calc_wxyz_timing(rot: &mut [[f64;4]], desired_rot_speed : f64) -> Vec<(f64, [f64;3])>{
+///Convert a slice of quaternions into linear rotational speeds
+pub fn calc_wxyz_timing(rots: &mut [Quaternion], desired_rot_speed : f64) -> Vec<(f64, [f64;3])>{
 
-    //Convert to euler angles then do the speed there (egm reqiures euler angle speeds)
+    const EPS: f64 = 1e-9;
 
-    todo!()
+    rots.windows(2)
+        .map(|pair| {
+            let d = quart_euler_diff(pair[0], pair[1]);
+            let diff = [d.roll, d.pitch, d.yaw];
+
+            // Largest single-axis change decides how long the segment takes
+            let max_diff = diff.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+
+            if max_diff < EPS || desired_rot_speed.abs() < EPS {
+                // No rotation (or no speed): zero-time, zero-speed segment
+                return (0.0, [0.0; 3]);
+            }
+
+            let duration = max_diff / desired_rot_speed.abs();
+            let speeds = [diff[0] / duration, diff[1] / duration, diff[2] / duration];
+
+            (duration, speeds)
+        })
+        .collect()
 }
