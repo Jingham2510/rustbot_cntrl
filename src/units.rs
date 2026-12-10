@@ -13,7 +13,7 @@ pub struct Point{
 impl Point{
     ///Get the xyz distance between a point as a vector point
     pub fn diff(self, p2 : Point) -> Point{
-        Point { x: self.x - p2.x, y: self.y - p2.y, z: self.z - p2.z}
+        Point { x: p2.x - self.x, y:  p2.y -self.y , z: p2.z - self.z}
     }
 
     ///Calculate the xyz euclidean magnitude
@@ -137,7 +137,6 @@ impl Sub for Euler{
 ///Convert a quaternion to a Euler angle
 pub fn quart_to_euler(q: Quaternion) -> Euler {
     let sin_pitch = (2.0 * (q.w * q.y - q.x * q.z)).clamp(-1.0, 1.0);
-    let pitch = sin_pitch.asin();
 
     if sin_pitch >= 1.0 - GIMBAL_EPS {
         // Positive gimbal lock: roll and yaw are coupled, fix roll = 0
@@ -146,6 +145,8 @@ pub fn quart_to_euler(q: Quaternion) -> Euler {
         // Negative gimbal lock
         Euler { yaw: 2.0 * q.x.atan2(q.w), roll: 0.0, pitch: -PI / 2.0 }
     } else {
+
+        let pitch = sin_pitch.asin();
         let roll = (2.0 * (q.w * q.x + q.y * q.z))
             .atan2(1.0 - 2.0 * (q.x * q.x + q.y * q.y));
         let yaw = (2.0 * (q.w * q.z + q.x * q.y))

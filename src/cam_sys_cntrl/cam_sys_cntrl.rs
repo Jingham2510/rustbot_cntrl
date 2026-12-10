@@ -116,7 +116,7 @@ impl CamSysCntrl{
         ch_sess.shell()?;
 
         //Go to the folder
-        ch_sess.write(b"cd ../../media/ssd/Programming/trl_cam_subsystem\n")?;
+        ch_sess.write(b"cd Documents/Programming/trl_cam_subsystem\n")?;
         
 
         //Make sure the rust program is up to date (this takes a while)

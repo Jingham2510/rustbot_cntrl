@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 from multiprocessing import Pool
 from pathlib import Path
 import pandas as pd
+import imageio.v2 as imageio
+import os
 
 cnt = 0
 
@@ -18,7 +20,7 @@ class HeightMap:
     def save(self, title):
         """Save the heightmap as an image using imshow."""
         fig, ax = plt.subplots()
-        im = ax.imshow(self.cells.T, cmap="plasma")#, vmin = -0.15, vmax = 0.15)  # transpose so it's the right way round
+        im = ax.imshow(self.cells.T, cmap="plasma")#, vmin = 0.0, vmax = 0.8)  # transpose so it's the right way round
         cbar = fig.colorbar(im)
         cbar.set_label("Depth (m)", size=16)
         cbar.ax.tick_params(labelsize=16)
@@ -45,7 +47,7 @@ _num_re = re.compile(r"[^0-9\.,]")
 
 
 def heightmap_from_file(path):
-    """Load a heightmap from a text file. First line holds the bounds."""
+    """Load a heightmap from a text file.."""
     with open(path) as f:
         header = f.readline()
         split = header.split("[")
@@ -59,22 +61,50 @@ def heightmap_from_file(path):
     #cells[cells == 0.0] = np.nan
     return HeightMap(low[:2], high[:2], cells)
 
-
-def process(no, base="../../../Data/test_dumps/cmaes-debug-out-padding-100-inter-5"):
+#Process one particular heightmap
+def process(no, base="../../../Data/test_dumps/fidelity-sweep-random-traj"):
 
     #Account for no float on text
     if no == 0.0:
         no = "0"
 
     try:    
-        hmap = heightmap_from_file(f"{base}/test_{no}.txt_hmap.txt")
-        hmap.save(f"{base}/hmap_{no}")
+
+        for i in range(0, 11):
+
+            hmap = heightmap_from_file(f"{base}/setting_{i}_traj_{no}_hmap.txt")
+            hmap.save(f"{base}/setting_{i}_traj_{no}")
     except:
         print(f"{no} doesnt exist!")
+
+
+#Animate a set of heightmaps - requires them to have been generated first
+def animate(min, max, base = "../../../Data/test_dumps/fidelity-sweep-random-traj", op = "output.gif"):
+
+
+    with imageio.get_writer(f"{base}/{op}", mode="I", fps = 10, loop=0) as writer: 
+
+
+        for dirpath, dirs, filenames in os.walk(base):
+
+            filenames.sort(key=lambda var:[int(x) if x.isdigit() else x for x in re.findall(r'[^0-9]|[0-9]+', var)])
+
+            for file in filenames:
+                if ".png" in file:
+                    image = imageio.imread(os.path.abspath(os.path.join(dirpath, file)))
+                    writer.append_data(image)
+
+
+
+
+
+    return
 
 
 if __name__ == "__main__":
 
     with Pool() as pool:
-        pool.map(process, range(0, 4846), chunksize=8)
+        pool.map(process, range(0,10), chunksize=8)
+
+    animate(0, 186)
 

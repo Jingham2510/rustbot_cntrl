@@ -214,14 +214,15 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
         //Trajectory that hovers above the entire terrain to map out the whole thing
         "map" =>{
 
-            trajectory = vec![Point::from([25.37, 1786.00, DEFAULT_Z]), Point::from([25.33, 2554.89, DEFAULT_Z]), Point::from([387.91, 2554.93, DEFAULT_Z]), Point::from([387.93, 1814.03, DEFAULT_Z]), Point::from([785.68, 1819.25, DEFAULT_Z]), Point::from([85.64, 2504.83, DEFAULT_Z])]
+            trajectory = vec![Point::from([25.37, 1786.00, DEFAULT_Z + 15.0]), Point::from([25.33, 2554.89, DEFAULT_Z + 15.0]), Point::from([387.91, 2554.93, DEFAULT_Z + 15.0]), Point::from([387.93, 1814.03, DEFAULT_Z + 15.0]), Point::from([785.68, 1819.25, DEFAULT_Z + 15.0]), Point::from([85.64, 2504.83, DEFAULT_Z + 15.0])]
 
 
         }
 
         "test" =>{
-            trajectory = vec![Point::from([261.42, 1671.64, 971.34]), Point::from([261.35, 2117.10, 971.28]), Point::from([264.22, 2227.75, 1462.66]), Point::from([703.71, 1803.38, 1005.61]), Point::from([703.71, 1803.38, 1005.61])];
-            rotation = vec![Quaternion::from([0.02606, 0.16344, -0.97204, -0.16656]), Quaternion::from([0.18199, 0.17417, 0.94295, 0.21771]), Quaternion::from([0.04098, -0.69850, -0.71263, 0.05078]), Quaternion::from([0.04098, -0.69850, -0.71263, 0.05078]), Quaternion::from([0.18175, -0.31190, -0.82642,-0.43209])];
+            trajectory = vec![Point::from([260.97, 1410.83, 961.32]), Point::from([309.45, 2013.64, 963.35]), Point::from([309.45, 2013.64, 963.35])];
+            //Should rotate in order of Z, Y, X
+            rotation = vec![Quaternion::from([0.00128, -0.16558, 0.98619, 0.00352]), Quaternion::from([0.00128, -0.16558, 0.98619, 0.00352]), Quaternion::from([0.29186, -0.63989, 0.69873, 0.13089])];
         }
 
 
