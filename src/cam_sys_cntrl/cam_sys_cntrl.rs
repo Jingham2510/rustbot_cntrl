@@ -237,7 +237,7 @@ impl CamSysCntrl{
                 //Check cntrl (i.e. close connection)
                 if self.cntrl_rx.has_changed()? /*|| i > 1.0*/{
                     println!("Closing data stream...");
-                    data_stream.send(b"CLOSE")?;        
+                    data_stream.send(b"CLOSE?")?;        
                     break;
                 }          
             }
@@ -273,67 +273,44 @@ impl CamSysCntrl{
     }
 
 
-    fn set_heightmap(&mut self, data_stream : &UdpSocket, global_hmap : &mut Heightmap) -> Result<(), anyhow::Error>{
-
-
+    fn set_heightmap(&mut self, data_stream: &UdpSocket, global_hmap: &mut Heightmap) -> Result<(), anyhow::Error> {
         let i_max = global_hmap.width();
         let j_max = global_hmap.height();
 
-        let mut cells : Vec<f32>  = vec![];
+        let mut buf = [0u8; 512];
+        let mut bytes: Vec<u8> = Vec::new();
 
-        let mut hmap_buf : [u8; 512] = [0;512];
-        
-        println!("Waiting to recieve the heightmap");
-        
-        //Should have a timeout that stops really
-        loop{
-            //Read until packet recieved
-            if data_stream.recv(&mut hmap_buf).is_ok(){
-                break;
-            };
+        println!("Waiting to receive the heightmap");
 
-        }
-        
+        let n = data_stream.recv(&mut buf)?;
+        let no_of_packets: usize = str::from_utf8(&buf[..n])?.parse()?;
 
-        //Guaranteed that the number string is small
-        let no_str = str::from_utf8(&hmap_buf[..4])?;
-        let no_of_packets = no_str.trim().parse::<u32>()?;
-
-        //Get the number of packets to recieve
-        for i in 0..no_of_packets{
-
-            loop{
-                //Read until packet recieved
-                if data_stream.recv(&mut hmap_buf).is_ok(){
-                    break;
-                };
-
-            }
-            //Convert the array of float bytes into floats
-            cells.append(&mut hmap_buf.chunks(4).map(TryInto::try_into).map(Result::unwrap).map(f32::from_be_bytes).collect());
-            
-            if i != no_of_packets{
-                data_stream.send(b"NEXT")?;
-            }
-        }        
-
-        //Go through each cell and update
-        let mut total_cells = 0;
-        for i in 0..i_max{
-            for j in 0..j_max{ 
-
-            if total_cells == cells.len(){
-                break;
-            }
-            global_hmap.set_cell_height_no_check(i, j, cells[total_cells])?;  
-            total_cells += 1; 
-            }             
-            
+        for _ in 0..no_of_packets {
+            let n = data_stream.recv(&mut buf)?;
+            bytes.extend_from_slice(&buf[..n]);
+            data_stream.send(b"NEXT")?;
         }
 
-        println!("Heightmap recieved");
+        let cells: Vec<f32> = bytes
+            .chunks_exact(4)
+            .map(|c| f32::from_be_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+
+        anyhow::ensure!(
+            cells.len() == i_max * j_max,
+            "expected {} cells, got {}", i_max * j_max, cells.len()
+        );
+
+        let mut idx = 0;
+        for i in 0..i_max {
+            for j in 0..j_max {
+                global_hmap.set_cell_height_no_check(i, j, cells[idx])?;
+                idx += 1;
+            }
+        }
+
+        println!("Heightmap received");
         Ok(())
-
     }
 
 
