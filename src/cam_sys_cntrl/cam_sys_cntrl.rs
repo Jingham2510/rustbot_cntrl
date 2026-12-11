@@ -296,16 +296,17 @@ impl CamSysCntrl{
             .map(|c| f32::from_be_bytes([c[0], c[1], c[2], c[3]]))
             .collect();
 
+        //Check that all cells were recieved
         anyhow::ensure!(
             cells.len() == i_max * j_max,
             "expected {} cells, got {}", i_max * j_max, cells.len()
         );
 
-        let mut idx = 0;
+        let mut total_cells = 0;
         for i in 0..i_max {
             for j in 0..j_max {
-                global_hmap.set_cell_height_no_check(i, j, cells[idx])?;
-                idx += 1;
+                global_hmap.set_cell_height_no_check(i, j, cells[total_cells])?;
+                total_cells += 1;
             }
         }
 
