@@ -109,23 +109,13 @@ impl CamSysCntrl{
 
         
         //setup-------------
-        
-        //Create a channel session and turn on the shell
-        
+             
         let mut ch_sess = self.ssh_sess.channel_session().unwrap();
-        ch_sess.shell()?;
-
-        //Go to the folder
-        ch_sess.write(b"cd Documents/Programming/trl_cam_subsystem\n")?;
         
-
-        //Make sure the rust program is up to date (this takes a while)
-        //ch_sess.write(b"cargo build --release\n")?;
-        ch_sess.write(b"cd target/release\n")?;
-        //start the rust program
-        ch_sess.write(b"./trl_cam_subsystem -auto\n")?;
-        ch_sess.send_eof();
-
+        ch_sess.exec(
+    "cd Documents/Programming/trl_cam_subsystem/target/release \
+            && ./trl_cam_subsystem -auto > subsys.log 2>&1",
+        )?;
 
 
         //Sleep for 5 seconds to allow subsystem warmup
@@ -284,6 +274,7 @@ impl CamSysCntrl{
 
         let n = data_stream.recv(&mut buf)?;
         let no_of_packets: usize = str::from_utf8(&buf[..n])?.parse()?;
+        println!("Expecting {} packets", no_of_packets);
 
         for _ in 0..no_of_packets {
             let n = data_stream.recv(&mut buf)?;
