@@ -253,7 +253,6 @@ impl CamSysCntrl{
     //Get and decode the heightmap size
     fn get_hmap_size(data_stream : &UdpSocket) -> Result<[usize; 2], anyhow::Error>{
 
-
         let mut hmap_size_buf : [u8;9] = [0;9];
 
         data_stream.send(b"GLOBAL_SIZE?")?;
@@ -273,15 +272,21 @@ impl CamSysCntrl{
     fn recieve_local(&mut self, data_stream: &UdpSocket) -> Result<(), anyhow::Error> {
      
 
+        println!("Recieving bounds");
         //Recieve the local map bounds
         let mut hmap_bnds : [u8;128] = [0;128];
         let n_recv = data_stream.recv(&mut hmap_bnds)?;
+        
         let bnd_tokens : Vec<&str> = str::from_utf8(&hmap_bnds[..n_recv])?.split(",").collect();
 
+        println!("Recieving size");
         //Recieve the local map width and height
         let mut hmap_size_buf : [u8;9] = [0;9];
         let n_recv = data_stream.recv(&mut hmap_size_buf)?;
         let sz_tokens : Vec<&str> = str::from_utf8(&hmap_size_buf[..n_recv])?.split(",").collect();
+
+        println!("{:?}", bnd_tokens);
+        println!("{:?}", sz_tokens);
 
 
         let mut buf = [0u8; 512];
@@ -308,8 +313,11 @@ impl CamSysCntrl{
 
         println!("Heightmap received");
 
+
+
+
         //Place the local map in the global map
-        self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse()?, sz_tokens[1].parse()?], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?]);
+        println!("{:?}", self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse()?, sz_tokens[1].parse()?], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?])?);
 
         println!("Heightmap fit");
 

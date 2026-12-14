@@ -67,7 +67,7 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 #Process one particular heightmap
-def process(no, base="../../../Data/test_dumps/hline_map_async_var"):
+def process(no, base="../../../Data/test_dumps/testing"):
 
     #Account for no float on text
     if no == 0.0:
@@ -77,15 +77,19 @@ def process(no, base="../../../Data/test_dumps/hline_map_async_var"):
             hmap = heightmap_from_file(f"{base}/hmap_{no}.txt")
             hmap.save(f"{base}/hmap_{no}", 0.3, 0.5)
 
-            var = heightmap_from_file(f"{base}/varmap_{no}.txt")
-            var.save(f"{base}/varmap_{no}", 0.0, 0.00002)
+            try: 
+
+                var = heightmap_from_file(f"{base}/varmap_{no}.txt")
+                var.save(f"{base}/varmap_{no}", 0.0, 0.00002)
+            except:
+                print("Failed to create variance map")
 
     except:
         print(f"{no} doesnt exist!")
 
 
 #Animate a set of heightmaps - requires them to have been generated first
-def animate(base = "../../../Data/test_dumps/hline_map_async_var", op = ".gif"):
+def animate(base = "../../../Data/test_dumps/testing", op = ".gif"):
 
     #Save the heightmap gifs
     with imageio.get_writer(f"{base}/hmap{op}", mode="I", fps = 10, loop=0) as writer: 
