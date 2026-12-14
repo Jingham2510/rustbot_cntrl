@@ -1970,7 +1970,7 @@ dependencies = [
 [[package]]
 name = "rustgeomapping"
 version = "0.2.33"
-source = "git+https://github.com/Jingham2510/rustgeomapping#5f81f869523a3d3d148528ad7c242423b0bd540b"
+source = "git+https://github.com/Jingham2510/rustgeomapping#68cbedf865af4e857890a21f8c98cdb8cde3364a"
 dependencies = [
  "anyhow",
  "chrono",

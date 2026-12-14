@@ -180,17 +180,17 @@ impl CamSysCntrl{
             let hmap_size = Self::get_hmap_size(&data_stream)?;
 
             //Create the empty heightmap object with the specified size
-            let mut global_hmap = Heightmap::new(hmap_size[0], hmap_size[1]);
+            self.global_hmap = Heightmap::new(hmap_size[0], hmap_size[1]);
 
             //These match the bounds on the subsystem itself
-            global_hmap.set_lower_coord_bounds([-0.17, -0.09]);
-            global_hmap.set_upper_coord_bounds([0.90, 0.92]);
+            self.global_hmap.set_lower_coord_bounds([-0.17, -0.09]);
+            self.global_hmap.set_upper_coord_bounds([0.90, 0.92]);
         
 
-            println!("Global heightmap created - size W:{}-H:{}", global_hmap.width(), global_hmap.height());
+            println!("Global heightmap created - size W:{}-H:{}", self.global_hmap.width(), self.global_hmap.height());
 
             //Send the first empty heightmap to signal readiness
-            self.heightmap_tx.send(global_hmap.clone());
+            self.heightmap_tx.send(self.global_hmap.clone());
 
         
             //Main loop
@@ -207,13 +207,13 @@ impl CamSysCntrl{
                     //println!("Pos updated");
 
                     //Set the heightmap
-                    self.recieve_local(&data_stream);
-
+                    //self.recieve_local(&data_stream);
+                    self.recieve_global(&data_stream)?;
 
                     //Save the heightmap to the test file - means the main thread can focus on controlling the robot
                     let fp = format!("{}/hmap_{}", self.hmap_fp, hmap_cnt);
                     println!("hmap saved: {}", fp);
-                    global_hmap.save_to_file(&fp);
+                    self.global_hmap.save_to_file(&fp);
 
                     //Clone the heightmap to the main thread
                      if self.cntrl_rx.has_changed()? /*|| i > 1.0*/{
@@ -221,7 +221,7 @@ impl CamSysCntrl{
                         data_stream.send(b"CLOSE")?;
                         break;
                     }   
-                    self.heightmap_tx.send(global_hmap.clone())?;
+                    self.heightmap_tx.send(self.global_hmap.clone())?;
 
                     hmap_cnt += 1;
 
@@ -285,8 +285,8 @@ impl CamSysCntrl{
         let n_recv = data_stream.recv(&mut hmap_size_buf)?;
         let sz_tokens : Vec<&str> = str::from_utf8(&hmap_size_buf[..n_recv])?.split(",").collect();
 
-        println!("{:?}", bnd_tokens);
-        println!("{:?}", sz_tokens);
+        //println!("{:?}", bnd_tokens);
+        //println!("{:?}", sz_tokens);
 
 
         let mut buf = [0u8; 512];
@@ -315,9 +315,8 @@ impl CamSysCntrl{
 
 
 
-
         //Place the local map in the global map
-        println!("{:?}", self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse()?, sz_tokens[1].parse()?], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?])?);
+        self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse()?, sz_tokens[1].parse()?], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?])?;
 
         println!("Heightmap fit");
 

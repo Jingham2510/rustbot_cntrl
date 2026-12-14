@@ -35,11 +35,15 @@ class HeightMap:
         x, y = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
         fig = plt.figure()
         ax = fig.add_subplot(projection="3d")
-        ax.plot_surface(x, y, self.cells, vmin=np.nanmin(self.cells) * 2,
-                        cmap="terrain", rstride=4, cstride=4)  # subsample for speed
+
+        lo, hi = np.nanmin(self.cells), np.nanmax(self.cells)
+        ax.plot_surface(x, y, self.cells, vmin=lo - (hi - lo), vmax=hi,
+                        cmap="terrain", rstride=4, cstride=4) # subsample for speed
+        
         ax.set_xticks([])
         ax.set_yticks([])
         fig.savefig(f"{title}.png", dpi=200) 
+
         plt.close(fig)
 
 
@@ -67,17 +71,22 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 #Process one particular heightmap
-def process(no, base="../../../Data/test_dumps/testing"):
+def process(no, base="../../../Data/test_dumps/async_circle_var"):
 
     #Account for no float on text
     if no == 0.0:
         no = "0"
 
     try:    
+
             hmap = heightmap_from_file(f"{base}/hmap_{no}.txt")
             hmap.save(f"{base}/hmap_{no}", 0.3, 0.5)
+        
 
             try: 
+                """
+                scp trl@192.168.55.1:~/Documents/Programming/trl_cam_subsystem/out/varmap_* ./
+                """
 
                 var = heightmap_from_file(f"{base}/varmap_{no}.txt")
                 var.save(f"{base}/varmap_{no}", 0.0, 0.00002)
@@ -89,7 +98,7 @@ def process(no, base="../../../Data/test_dumps/testing"):
 
 
 #Animate a set of heightmaps - requires them to have been generated first
-def animate(base = "../../../Data/test_dumps/testing", op = ".gif"):
+def animate(base = "../../../Data/test_dumps/async_circle_var", op = ".gif"):
 
     #Save the heightmap gifs
     with imageio.get_writer(f"{base}/hmap{op}", mode="I", fps = 10, loop=0) as writer: 
@@ -127,7 +136,7 @@ def animate(base = "../../../Data/test_dumps/testing", op = ".gif"):
 if __name__ == "__main__":
 
     with Pool() as pool:
-        pool.map(process, range(0,32), chunksize=8)
+        pool.map(process, range(0,116), chunksize=8)
 
 
     animate()
