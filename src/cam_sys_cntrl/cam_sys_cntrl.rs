@@ -309,7 +309,7 @@ impl CamSysCntrl{
         println!("Heightmap received");
 
         //Place the local map in the global map
-        self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse(), sz_tokens[1].parse()], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?]);
+        self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse()?, sz_tokens[1].parse()?], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?]);
 
         println!("Heightmap fit");
 
@@ -355,7 +355,7 @@ impl CamSysCntrl{
         let mut total_cells = 0;
         for i in 0..i_max {
             for j in 0..j_max {
-                self.global_hmap.set_cell_height_no_check(i, j, cells[total_cells])?;
+                self.global_hmap.set_cell_height(i, j, cells[total_cells])?;
                 total_cells += 1;
             }
         }

@@ -14,7 +14,7 @@ chrono = "0.4.41"
 nalgebra = "0.34.1"
 prost = "0.14.3"
 image = "0.25.10"
-rustgeomapping = "0.2.1"
+rustgeomapping = {git = "https://github.com/Jingham2510/rustgeomapping"}
 ssh2 = "0.9.5"
 tokio = {version = "1.52.3", features = ["sync"]}
 tch = "0.24.0"
