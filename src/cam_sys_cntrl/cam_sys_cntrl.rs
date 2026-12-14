@@ -26,7 +26,10 @@ pub struct CamSysCntrl{
     cntrl_rx : watch::Receiver<u32>,
 
     ///Filepath to save the heightmaps
-    hmap_fp : String
+    hmap_fp : String,
+
+    ///Global heightmap
+    global_hmap : Heightmap
 
 }
 
@@ -67,7 +70,8 @@ impl CamSysCntrl{
                         pos_ori_rx,
                         heightmap_tx,
                         cntrl_rx,
-                        hmap_fp
+                        hmap_fp,
+                        global_hmap : Heightmap::new(1000, 1000)
                     })
                 }else{
                     bail!("Failed to authenticate ssh");
@@ -158,7 +162,7 @@ impl CamSysCntrl{
         //Connect to the remote socket
         data_stream.connect("192.168.55.1:8080")?;
 
-        data_stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+        data_stream.set_read_timeout(Some(Duration::from_secs(120)))?;
 
         //Check the connection------------
         data_stream.send(b"CONNECT?")?;
@@ -203,7 +207,7 @@ impl CamSysCntrl{
                     //println!("Pos updated");
 
                     //Set the heightmap
-                    self.set_heightmap(&data_stream, &mut global_hmap)?;
+                    self.recieve_local(&data_stream);
 
 
                     //Save the heightmap to the test file - means the main thread can focus on controlling the robot
@@ -263,9 +267,64 @@ impl CamSysCntrl{
     }
 
 
-    fn set_heightmap(&mut self, data_stream: &UdpSocket, global_hmap: &mut Heightmap) -> Result<(), anyhow::Error> {
-        let i_max = global_hmap.width();
-        let j_max = global_hmap.height();
+
+
+    ///Recieve the local heightmap scan
+    fn recieve_local(&mut self, data_stream: &UdpSocket) -> Result<(), anyhow::Error> {
+     
+
+        //Recieve the local map bounds
+        let mut hmap_bnds : [u8;128] = [0;128];
+        let n_recv = data_stream.recv(&mut hmap_bnds)?;
+        let bnd_tokens : Vec<&str> = str::from_utf8(&hmap_bnds[..n_recv])?.split(",").collect();
+
+        //Recieve the local map width and height
+        let mut hmap_size_buf : [u8;9] = [0;9];
+        let n_recv = data_stream.recv(&mut hmap_size_buf)?;
+        let sz_tokens : Vec<&str> = str::from_utf8(&hmap_size_buf[..n_recv])?.split(",").collect();
+
+
+        let mut buf = [0u8; 512];
+        let mut bytes: Vec<u8> = Vec::new();
+
+        println!("Waiting to receive the heightmap");
+
+        let n = data_stream.recv(&mut buf)?;
+        let no_of_packets: usize = str::from_utf8(&buf[..n])?.parse()?;
+        println!("Expecting {} packets", no_of_packets);
+
+        for _ in 0..no_of_packets {
+            let n = data_stream.recv(&mut buf)?;
+            bytes.extend_from_slice(&buf[..n]);
+            data_stream.send(b"NEXT")?;
+        }
+
+        //Reconstruct the cells
+        let cells: Vec<f32> = bytes
+            .chunks_exact(4)
+            .map(|c| f32::from_be_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+
+
+        println!("Heightmap received");
+
+        //Place the local map in the global map
+        self.global_hmap.update_section_raw(cells, [sz_tokens[0].parse(), sz_tokens[1].parse()], [bnd_tokens[0].parse()?, bnd_tokens[1].parse()?,bnd_tokens[2].parse()?, bnd_tokens[3].parse()?]);
+
+        println!("Heightmap fit");
+
+
+        Ok(())
+    }
+
+
+
+
+
+    ///Recieve the global heightmap scan
+    fn recieve_global(&mut self, data_stream: &UdpSocket) -> Result<(), anyhow::Error> {
+        let i_max = self.global_hmap.width();
+        let j_max = self.global_hmap.height();
 
         let mut buf = [0u8; 512];
         let mut bytes: Vec<u8> = Vec::new();
@@ -296,7 +355,7 @@ impl CamSysCntrl{
         let mut total_cells = 0;
         for i in 0..i_max {
             for j in 0..j_max {
-                global_hmap.set_cell_height_no_check(i, j, cells[total_cells])?;
+                self.global_hmap.set_cell_height_no_check(i, j, cells[total_cells])?;
                 total_cells += 1;
             }
         }

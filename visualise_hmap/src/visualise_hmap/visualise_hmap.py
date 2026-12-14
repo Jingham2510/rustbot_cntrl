@@ -17,10 +17,10 @@ class HeightMap:
         self.upper_bounds = upper_bounds
         self.cells = cells
 
-    def save(self, title):
+    def save(self, title, vmin, vmax):
         """Save the heightmap as an image using imshow."""
         fig, ax = plt.subplots()
-        im = ax.imshow(self.cells.T, cmap="plasma")#, vmin = 0.0, vmax = 0.8)  # transpose so it's the right way round
+        im = ax.imshow(self.cells.T, cmap="plasma", vmin = vmin, vmax = vmax)  # transpose so it's the right way round
         cbar = fig.colorbar(im)
         cbar.set_label("Depth (m)", size=16)
         cbar.ax.tick_params(labelsize=16)
@@ -49,10 +49,15 @@ _num_re = re.compile(r"[^0-9\.,]")
 def heightmap_from_file(path):
     """Load a heightmap from a text file.."""
     with open(path) as f:
-        header = f.readline()
-        split = header.split("[")
-        low = [float(v) for v in _num_re.sub("", split[1]).split(",") if v]
-        high = [float(v) for v in _num_re.sub("", split[2]).split(",") if v]
+        try:
+            header = f.readline()
+            split = header.split("[")
+            low = [float(v) for v in _num_re.sub("", split[1]).split(",") if v]
+            high = [float(v) for v in _num_re.sub("", split[2]).split(",") if v]
+        except:
+            #print("no header")
+            low = [0, 0]
+            high = [0, 0]
 
         # Parse the rest in C instead of looping in Python
         cells = pd.read_csv(f, header=None).dropna(axis=1, how="all").to_numpy(dtype=np.float64)
@@ -62,39 +67,53 @@ def heightmap_from_file(path):
     return HeightMap(low[:2], high[:2], cells)
 
 #Process one particular heightmap
-def process(no, base="../../../Data/test_dumps/fidelity-sweep-random-traj"):
+def process(no, base="../../../Data/test_dumps/hline_map_async_var"):
 
     #Account for no float on text
     if no == 0.0:
         no = "0"
 
     try:    
+            hmap = heightmap_from_file(f"{base}/hmap_{no}.txt")
+            hmap.save(f"{base}/hmap_{no}", 0.3, 0.5)
 
-        for i in range(0, 11):
+            var = heightmap_from_file(f"{base}/varmap_{no}.txt")
+            var.save(f"{base}/varmap_{no}", 0.0, 0.00002)
 
-            hmap = heightmap_from_file(f"{base}/setting_{i}_traj_{no}_hmap.txt")
-            hmap.save(f"{base}/setting_{i}_traj_{no}")
     except:
         print(f"{no} doesnt exist!")
 
 
 #Animate a set of heightmaps - requires them to have been generated first
-def animate(min, max, base = "../../../Data/test_dumps/fidelity-sweep-random-traj", op = "output.gif"):
+def animate(base = "../../../Data/test_dumps/hline_map_async_var", op = ".gif"):
 
-
-    with imageio.get_writer(f"{base}/{op}", mode="I", fps = 10, loop=0) as writer: 
-
+    #Save the heightmap gifs
+    with imageio.get_writer(f"{base}/hmap{op}", mode="I", fps = 10, loop=0) as writer: 
 
         for dirpath, dirs, filenames in os.walk(base):
 
             filenames.sort(key=lambda var:[int(x) if x.isdigit() else x for x in re.findall(r'[^0-9]|[0-9]+', var)])
 
             for file in filenames:
-                if ".png" in file:
+                if ".png" in file and "hmap" in file:
                     image = imageio.imread(os.path.abspath(os.path.join(dirpath, file)))
                     writer.append_data(image)
 
 
+    #Save the variance gifs
+    try:
+        with imageio.get_writer(f"{base}/varmap{op}", mode="I", fps = 10, loop=0) as writer: 
+
+            for dirpath, dirs, filenames in os.walk(base):
+
+                filenames.sort(key=lambda var:[int(x) if x.isdigit() else x for x in re.findall(r'[^0-9]|[0-9]+', var)])
+
+                for file in filenames:
+                    if ".png" in file and "varmap" in file:
+                        image = imageio.imread(os.path.abspath(os.path.join(dirpath, file)))
+                        writer.append_data(image)
+    except:
+        print("Failed to animate variance maps")
 
 
 
@@ -104,7 +123,7 @@ def animate(min, max, base = "../../../Data/test_dumps/fidelity-sweep-random-tra
 if __name__ == "__main__":
 
     with Pool() as pool:
-        pool.map(process, range(0,10), chunksize=8)
+        pool.map(process, range(0,32), chunksize=8)
 
-    animate(0, 186)
 
+    animate()

@@ -18,7 +18,7 @@ const IMPL_TRAJS: [&str; 7] = [
 ];
 
 //Default height at which the tool sits just on top of the terrain
-const DEFAULT_Z : f64 = 65.0;
+const DEFAULT_Z : f64 = 35.0;
 
 ///Generates a trajectory bsaed on string input from user
 pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), anyhow::Error> {
@@ -39,6 +39,22 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             let end_y = 2000.0;
             let start_pos = [line_x, start_y + offset, line_z];
             let end_pos = [line_x, end_y + offset, line_z];
+
+            trajectory = vec![start_pos.into(), end_pos.into()];
+        }
+
+        //Line trajectory
+        "hline" => {
+
+            let offset = 0.0;
+
+            //Define all the starting points etc
+            let start_x = 100.0;
+            let end_x = 700.0;
+            let line_z = DEFAULT_Z;
+            let line_y = 2000.0;
+            let start_pos = [start_x, line_y, line_z];
+            let end_pos = [end_x, line_y, line_z];
 
             trajectory = vec![start_pos.into(), end_pos.into()];
         }
