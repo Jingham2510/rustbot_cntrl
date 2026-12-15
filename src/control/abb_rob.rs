@@ -1734,11 +1734,12 @@ impl AbbRob<'_> {
 
     ///Checks whether the robot is within the specified allowed cartesian limits
     fn limit_check(&mut self) -> bool {
-        let min_x = 22.0;
-        let min_y = 1350.0;
+
+        let min_x = -51.50;
+        let min_y = 1706.0;
         let min_z = -50.0;
-        let max_x = 790.0;
-        let max_y = 2650.0;
+        let max_x = 795.0;
+        let max_y = 2560.0;
         let max_z = 2000.0;
 
         if self.pos[0] > max_x || self.pos[0] < min_x {

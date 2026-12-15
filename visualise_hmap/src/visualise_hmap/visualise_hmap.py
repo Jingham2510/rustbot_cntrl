@@ -17,10 +17,13 @@ class HeightMap:
         self.upper_bounds = upper_bounds
         self.cells = cells
 
-    def save(self, title, vmin, vmax):
+    def save(self, title, vmin = None, vmax = None):
         """Save the heightmap as an image using imshow."""
         fig, ax = plt.subplots()
-        im = ax.imshow(self.cells.T, cmap="plasma", vmin = vmin, vmax = vmax)  # transpose so it's the right way round
+        if vmin and vmax:
+            im = ax.imshow(self.cells.T, cmap="plasma", vmin = vmin, vmax = vmax)  # transpose so it's the right way round
+        else:
+             im = ax.imshow(self.cells.T, cmap="plasma")
         cbar = fig.colorbar(im)
         cbar.set_label("Depth (m)", size=16)
         cbar.ax.tick_params(labelsize=16)
@@ -70,8 +73,38 @@ def heightmap_from_file(path):
     #cells[cells == 0.0] = np.nan
     return HeightMap(low[:2], high[:2], cells)
 
+
+def get_group_final(base, testname):
+
+    hmaps = []
+
+    #Go through every directory
+    for folder in os.listdir(base):
+        #Only look at tests with the same name
+        if testname in folder and "control" not in folder:
+            filepath = base + folder
+            
+            hmap_files = []
+
+            #Get all the heightmap texts
+            for file in os.listdir(filepath):
+                if "hmap" in file and ".txt" in file:
+                    hmap_files.append(filepath + "/" + file)
+                    
+            #Reverse sort by numerical order
+            hmap_files.sort(key=lambda var:[int(x) if x.isdigit() else x for x in re.findall(r'[^0-9]|[0-9]+', var)])
+            #Put the last in the heightmaps list
+            hmaps.append(hmap_files[-1])
+
+    hmaps = [heightmap_from_file(fp) for fp in hmaps]
+
+    return hmaps
+
+
+
+
 #Process one particular heightmap
-def process(no, base="../../../Data/test_dumps/async_circle_var"):
+def process(no, base="../../../Data/test_dumps/hline-10"):
 
     #Account for no float on text
     if no == 0.0:
@@ -89,7 +122,7 @@ def process(no, base="../../../Data/test_dumps/async_circle_var"):
                 """
 
                 var = heightmap_from_file(f"{base}/varmap_{no}.txt")
-                var.save(f"{base}/varmap_{no}", 0.0, 0.00002)
+                var.save(f"{base}/varmap_{no}")
             except:
                 print("Failed to create variance map")
 
@@ -98,7 +131,7 @@ def process(no, base="../../../Data/test_dumps/async_circle_var"):
 
 
 #Animate a set of heightmaps - requires them to have been generated first
-def animate(base = "../../../Data/test_dumps/async_circle_var", op = ".gif"):
+def animate(base = "../../../Data/test_dumps/hline-10", op = ".gif"):
 
     #Save the heightmap gifs
     with imageio.get_writer(f"{base}/hmap{op}", mode="I", fps = 10, loop=0) as writer: 
@@ -132,11 +165,136 @@ def animate(base = "../../../Data/test_dumps/async_circle_var", op = ".gif"):
 
     return
 
+#Take a group of tests all with the same name format and plot the matching final heightmaps
+def group_plot_final(base = "../../../Data/test_dumps/",testname = "hline", op=".png"):
+
+    hmaps = get_group_final(base, testname)
+
+    #Calculate the width and height for the subplot
+    width, height = close_factors(len(hmaps))
+    hmap_total = 0
+    
+    fig, ax = plt.subplots(height, width, figsize=(10,10))
+
+    for i in range(height):
+        for j in range(width):
+            curr_map = hmaps[hmap_total]
+            hmap_total += 1
+            im = ax[i][j].imshow(curr_map.cells.T, cmap = "plasma")
+            ax[i][j].set_xticks([])
+            ax[i][j].set_yticks([])
+
+    plt.subplots_adjust(
+    left=0.03,
+    right=0.98,
+    wspace=0.08,
+    hspace=0.1
+    )
+    
+    #cbar_ax = fig.add_axes([0.85, 0.15, 0.05, 0.7])
+    cbar = fig.colorbar(im, orientation="horizontal", location="bottom", ax=ax.ravel().tolist())
+    cbar.ax.tick_params(labelsize=16)    
+    cbar.set_label("Depth (m)", size=16)
+    
+    fig.suptitle("Horizontal line variation", fontsize = 20, x=0.5, y=0.8)
+    #fig.tight_layout()
+    fig.savefig(f"final.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    
+    return
+
+
+#Plot the mean value of a group of heightmaps
+def group_plot_mean(base = "../../../Data/test_dumps/",testname = "hline", op=".png"):
+
+    hmaps = get_group_final(base, testname)
+
+    #Extract the cells
+    cell_array = [hmap.cells.T for hmap in hmaps]
+
+    #Pad every array to be the maximum size
+    shapes =[array.shape for array in cell_array]
+    m,n = max([shape[0] for shape in shapes]), max([shape[1] for shape in shapes])
+
+    shaped_array = []
+
+    for (i, array) in enumerate(cell_array):
+        new_array = np.zeros((m,n), array.dtype)
+        new_array[:shapes[i][0], :shapes[i][1]] = array
+        shaped_array.append(new_array)
+
+    avg_map_cells = np.nanmean(np.array(shaped_array), axis=0)
+
+    fig, ax = plt.subplots()
+    im = ax.imshow(avg_map_cells, cmap="plasma", vmin=0.2, vmax=0.4)
+    cbar = fig.colorbar(im)
+    cbar.set_label("Depth (m)", size=16)
+    cbar.ax.tick_params(labelsize=16)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    fig.savefig(f"avg.png", dpi=200)
+    plt.close(fig)
+
+#Plot the variance of a group of heightmaps
+def group_plot_var(base = "../../../Data/test_dumps/",testname = "hline", op=".png"):
+
+    hmaps = get_group_final(base, testname)
+
+    #Extract the cells
+    cell_array = [hmap.cells.T for hmap in hmaps]
+
+    #Pad every array to be the maximum size
+    shapes =[array.shape for array in cell_array]
+    m,n = max([shape[0] for shape in shapes]), max([shape[1] for shape in shapes])
+
+    shaped_array = []
+
+    for (i, array) in enumerate(cell_array):
+        new_array = np.zeros((m,n), array.dtype)
+        new_array[:shapes[i][0], :shapes[i][1]] = array
+        shaped_array.append(new_array)
+
+    avg_map_cells = np.nanvar(np.array(shaped_array), axis=0)
+
+    fig, ax = plt.subplots()
+    im = ax.imshow(avg_map_cells, cmap="plasma")
+    cbar = fig.colorbar(im)
+    cbar.set_label("Variance", size=16)
+    cbar.ax.tick_params(labelsize=16)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    fig.savefig(f"var.png", dpi=200)
+    plt.close(fig)
+
+
+
+
+
+# Source - https://stackoverflow.com/a/77243426
+# Posted by C L
+# Retrieved 2026-12-15, License - CC BY-SA 4.0
+def close_factors(number):
+    ''' 
+    find the closest pair of factors for a given number - useful for pyplot spacing
+    '''
+    factor1 = 0
+    factor2 = number
+    while factor1 +1 <= factor2:
+        factor1 += 1
+        if number % factor1 == 0:
+            factor2 = number // factor1
+        
+    return factor1, factor2
+
+
+
 
 if __name__ == "__main__":
 
-    with Pool() as pool:
-        pool.map(process, range(0,116), chunksize=8)
+    #with Pool() as pool:
+    #    pool.map(process, range(0,73), chunksize=8)
 
 
-    animate()
+    #animate()
+
+   group_plot_var()

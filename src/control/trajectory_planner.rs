@@ -46,11 +46,10 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
         //Line trajectory
         "hline" => {
 
-            let offset = 0.0;
 
             //Define all the starting points etc
-            let start_x = 100.0;
-            let end_x = 700.0;
+            let end_x = 100.0;
+            let start_x = 700.0;
             let line_z = DEFAULT_Z;
             let line_y = 2000.0;
             let start_pos = [start_x, line_y, line_z];
@@ -239,6 +238,10 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             trajectory = vec![Point::from([260.97, 1410.83, 961.32]), Point::from([309.45, 2013.64, 963.35]), Point::from([309.45, 2013.64, 963.35])];
             //Should rotate in order of Z, Y, X
             rotation = vec![Quaternion::from([0.00128, -0.16558, 0.98619, 0.00352]), Quaternion::from([0.00128, -0.16558, 0.98619, 0.00352]), Quaternion::from([0.29186, -0.63989, 0.69873, 0.13089])];
+        }
+
+        "corners" =>{
+            trajectory = vec![Point::from([793.19, 1706.15, DEFAULT_Z]), Point::from([-51.29, 2556.46, DEFAULT_Z])];
         }
 
 
