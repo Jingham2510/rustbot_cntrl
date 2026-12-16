@@ -81,7 +81,7 @@ def get_group_final(base, testname):
     #Go through every directory
     for folder in os.listdir(base):
         #Only look at tests with the same name
-        if testname in folder and "control" not in folder:
+        if testname in folder and "control" not in folder and "8" not in folder:
             filepath = base + folder
             
             hmap_files = []
@@ -250,14 +250,14 @@ def group_plot_var(base = "../../../Data/test_dumps/",testname = "hline", op=".p
     shaped_array = []
 
     for (i, array) in enumerate(cell_array):
-        new_array = np.zeros((m,n), array.dtype)
+        new_array = np.full((m,n), np.nan, array.dtype)
         new_array[:shapes[i][0], :shapes[i][1]] = array
         shaped_array.append(new_array)
 
     avg_map_cells = np.nanvar(np.array(shaped_array), axis=0)
 
     fig, ax = plt.subplots()
-    im = ax.imshow(avg_map_cells, cmap="plasma")
+    im = ax.imshow(avg_map_cells, cmap="plasma", vmin=0.0, vmax=0.0002)
     cbar = fig.colorbar(im)
     cbar.set_label("Variance", size=16)
     cbar.ax.tick_params(labelsize=16)
@@ -297,4 +297,5 @@ if __name__ == "__main__":
 
     #animate()
 
-   group_plot_var()
+    group_plot_mean()
+    group_plot_var()

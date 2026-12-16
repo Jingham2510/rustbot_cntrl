@@ -18,7 +18,7 @@ const IMPL_TRAJS: [&str; 7] = [
 ];
 
 //Default height at which the tool sits just on top of the terrain
-const DEFAULT_Z : f64 = 35.0;
+const DEFAULT_Z : f64 = 25.0;
 
 ///Generates a trajectory bsaed on string input from user
 pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), anyhow::Error> {
@@ -71,29 +71,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             trajectory = vec![end_pos.into(), start_pos.into()];
         }
 
-        //Straight line trajectory - discretised into multiple points
-        "dline" => {
-            //Define all the starting points etc
-            let line_x = 500.0;
-            let line_z = DEFAULT_Z;
-            let start_y = 1800.0;
-            let end_y = 2200.0;
-            let start_pos = [line_x, start_y, line_z];
-            let end_pos = [line_x, end_y, line_z];
-
-            let num_of_points = 1000;
-
-            let dist_per_pnt = (end_y - start_y) / num_of_points as f64;
-
-            trajectory = vec![start_pos.into()];
-
-            //Add all the middle points
-            for i in 1..num_of_points {
-                trajectory.push(Point::from([line_x, start_y + (i as f64 * dist_per_pnt), DEFAULT_Z]));
-            }
-
-            trajectory.push(end_pos.into());
-        }
+        
 
         //A circular trajectory
         "circle" => {
@@ -107,23 +85,23 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             //Create the circle trajectory
             for i in 1..(360 * loops) {
                 trajectory.push(Point::from([
-                    centre.0 + ((i as f64 * (PI / 180.0)).sin() * radius),
-                    centre.1 + ((i as f64 * (PI / 180.0)).cos() * radius),
+                    centre.0 + (-(i as f64 * (PI / 180.0)).sin() * radius),
+                    centre.1 + (-(i as f64 * (PI / 180.0)).cos() * radius),
                     centre.2,
                 ]));
             }
         }
 
-        //A circular trajectory
+        //A spiral trajectory
         "spiral" => {
             //Define all characteristics of the circle
-            let centre = (400.0, 2000.0, DEFAULT_Z);
+            let centre = (400.0, 2160.0, DEFAULT_Z);
             //Number of times the circle goes round
-            let loops = 1;
+            let loops = 3;
 
             //"size" of circle
             let start_r = 100.0;
-            let stop_r = 300.0;
+            let stop_r = 350.0;
 
             let mut curr_r = start_r;
 
@@ -141,6 +119,14 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
                     curr_r = start_r - ((stop_r - start_r).abs() * (i / (360 * loops)) as f64);
                 }
             }
+        }
+
+        "triangle" =>{
+            trajectory = vec![Point::from([700.0, 2100.0, DEFAULT_Z]), Point::from([450.0, 1900.0, DEFAULT_Z]), Point::from([0.0, 2500.0, DEFAULT_Z]), Point::from([700.0, 2100.0, DEFAULT_Z])]
+        }
+
+        "cross" =>{
+            trajectory = vec![Point::from([400.0, 2000.0, DEFAULT_Z]), Point::from([800.0, 2000.0, DEFAULT_Z]), Point::from([800.0, 2000.0, DEFAULT_Z + 150.0]), Point::from([600.0, 2200.0, DEFAULT_Z + 150.0]), Point::from([600.0, 2200.0, DEFAULT_Z]), Point::from([600.0, 1800.0, DEFAULT_Z])]
         }
 
         //A straight line that descends in height (i.e. slides down)
@@ -185,32 +171,6 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             }
         }
 
-        //Small vibrational movements
-        "wiggle" => {
-            const WIGGLE_MOVE: f64 = 0.25;
-
-            let start_x = 200.0;
-            let start_y = 2160.0;
-
-            //NORMALLY 300
-            for i in 1..300 {
-                if i % 2 == 0 {
-                    trajectory.push(Point::from([start_x + WIGGLE_MOVE, start_y, DEFAULT_Z]));
-                }
-                if i % 3 == 0 {
-                    trajectory.push(Point::from([start_x, start_y, DEFAULT_Z]));
-                }
-                if i % 4 == 0 {
-                    trajectory.push(Point::from([start_x - WIGGLE_MOVE, start_y, DEFAULT_Z]));
-                }
-                if i % 5 == 0 {
-                    trajectory.push(Point::from([start_x, start_y + WIGGLE_MOVE, DEFAULT_Z]));
-                }
-                if i % 6 == 0 {
-                    trajectory.push(Point::from([start_x, start_y - WIGGLE_MOVE, DEFAULT_Z]));
-                }
-            }
-        }
 
         "pushdown" =>{
             //Define all the starting points etc

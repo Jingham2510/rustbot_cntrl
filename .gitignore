@@ -19,3 +19,4 @@ l_test.txt
 resources/cam_calibration/bot_left_marker.png
 test.txt.txt
 test.txt
+*.png
