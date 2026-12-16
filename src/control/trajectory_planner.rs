@@ -33,10 +33,10 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
             let offset = 0.0;
 
             //Define all the starting points etc
-            let line_x = 600.0;
+            let line_x = 400.0;
             let line_z = DEFAULT_Z;
             let start_y = 1900.0;
-            let end_y = 2000.0;
+            let end_y = 2300.0;
             let start_pos = [line_x, start_y + offset, line_z];
             let end_pos = [line_x, end_y + offset, line_z];
 
@@ -95,18 +95,18 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
         //A spiral trajectory
         "spiral" => {
             //Define all characteristics of the circle
-            let centre = (400.0, 2160.0, DEFAULT_Z);
+            let centre = (400.0, 1950.0, DEFAULT_Z);
             //Number of times the circle goes round
-            let loops = 3;
+            let loops = 5;
 
             //"size" of circle
-            let start_r = 100.0;
-            let stop_r = 350.0;
+            let start_r = 50.0;
+            let stop_r = 500.0;
 
             let mut curr_r = start_r;
 
             //Create the circle trajectory
-            for i in 1..(360 * loops) {
+            for i in 1..=(360 * loops) {
                 trajectory.push(Point::from([
                     centre.0 + ((i as f64 * (PI / 180.0)).sin() * curr_r),
                     centre.1 + ((i as f64 * (PI / 180.0)).cos() * curr_r),
@@ -114,9 +114,9 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
                 ]));
 
                 if start_r <= stop_r {
-                    curr_r = start_r + ((stop_r - start_r).abs() * (i / (360 * loops)) as f64);
+                    curr_r = start_r + ((stop_r - start_r).abs() * (i as f64 / (360 * loops) as f64) as f64);
                 } else {
-                    curr_r = start_r - ((stop_r - start_r).abs() * (i / (360 * loops)) as f64);
+                    curr_r = start_r - ((stop_r - start_r).abs() * (i as f64/ (360 * loops) as f64) as f64);
                 }
             }
         }
@@ -189,7 +189,7 @@ pub fn traj_gen(traj: &str) -> Result<(Vec<Point>, Option<Vec<Quaternion>>), any
         //Trajectory that hovers above the entire terrain to map out the whole thing
         "map" =>{
 
-            trajectory = vec![Point::from([25.37, 1786.00, DEFAULT_Z + 15.0]), Point::from([25.33, 2554.89, DEFAULT_Z + 15.0]), Point::from([387.91, 2554.93, DEFAULT_Z + 15.0]), Point::from([387.93, 1814.03, DEFAULT_Z + 15.0]), Point::from([785.68, 1819.25, DEFAULT_Z + 15.0]), Point::from([85.64, 2504.83, DEFAULT_Z + 15.0])]
+            trajectory = vec![Point::from([25.37, 1786.00, DEFAULT_Z + 15.0]), Point::from([25.33, 2554.89, DEFAULT_Z + 15.0]), Point::from([387.91, 2554.93, DEFAULT_Z + 15.0]), Point::from([387.93, 1814.03, DEFAULT_Z + 15.0]), Point::from([785.68, 1819.25, DEFAULT_Z + 15.0]), Point::from([785.64, 2504.83, DEFAULT_Z + 15.0])]
 
 
         }

@@ -104,7 +104,7 @@ def get_group_final(base, testname):
 
 
 #Process one particular heightmap
-def process(no, base="../../../Data/test_dumps/hline-10"):
+def process(no, base="../../../Data/test_dumps/spiral"):
 
     #Account for no float on text
     if no == 0.0:
@@ -131,7 +131,7 @@ def process(no, base="../../../Data/test_dumps/hline-10"):
 
 
 #Animate a set of heightmaps - requires them to have been generated first
-def animate(base = "../../../Data/test_dumps/hline-10", op = ".gif"):
+def animate(base = "../../../Data/test_dumps/spiral", op = ".gif"):
 
     #Save the heightmap gifs
     with imageio.get_writer(f"{base}/hmap{op}", mode="I", fps = 10, loop=0) as writer: 
@@ -291,11 +291,10 @@ def close_factors(number):
 
 if __name__ == "__main__":
 
-    #with Pool() as pool:
-    #    pool.map(process, range(0,73), chunksize=8)
+    with Pool() as pool:
+        pool.map(process, range(0,500), chunksize=8)
 
 
-    #animate()
+    animate()
 
-    group_plot_mean()
-    group_plot_var()
+   
